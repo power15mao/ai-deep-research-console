@@ -1,0 +1,64 @@
+# Progress Log
+
+## 2026-06-03
+- Created project directory `ai-deep-research-console`.
+- Created planning files: `task_plan.md`, `findings.md`, `progress.md`.
+- Began Phase 1: Project Scaffold and Core Types.
+- Added Node/TypeScript/Vite/Vitest project skeleton.
+- Added core TypeScript types and Zod schemas for items, relations, batches, audits, and project config.
+- Added initial core schema tests.
+- Ran `npm test -- --run tests/core-schema.test.ts`: 1 test file passed, 4 tests passed.
+- Marked Phase 1 complete and began Phase 2: Storage and Project Config.
+- Ran storage tests; initial failure showed default project config used empty log source paths, which violated schema validation.
+- Fixed default log source paths to explicit `auto://...` placeholders.
+- Re-ran `npm test -- --run tests/core-schema.test.ts tests/project-storage.test.ts`: 2 test files passed, 6 tests passed.
+- Added the agreed model/reasoning routing to `task_plan.md` and the detailed Superpowers implementation plan so implementation agents and inline work follow the same cost/speed policy.
+- Observed UI worker errored with stream disconnect; UI work will be completed inline.
+- Observed Pipeline worker errored with model gateway 502; pipeline was already completed inline and verified by tests.
+- Added pipeline extractor and audit modules after `tests/pipeline.test.ts` failed on missing imports.
+- Ran `npm test -- --run tests/pipeline.test.ts`: 1 test file passed, 4 tests passed.
+- Added CLI/API tests, confirmed initial red failure on missing `src/cli.ts`.
+- Implemented `src/cli.ts`, `src/server.ts`, and `src/api/routes.ts`.
+- Fixed API export routing to return the selected export format instead of the whole export object.
+- Ran `npm test -- --run tests/cli-api.test.ts`: 1 test file passed, 2 tests passed.
+- Export agent completed `src/core/export.ts` and `tests/export.test.ts`; independently ran `npm test -- --run tests/export.test.ts`: 1 test file passed, 1 test passed.
+- UI agent completed `src/ui/App.tsx`, `src/ui/styles.css`, `src/main.tsx`, and `tests/ui-smoke.test.ts`; independently ran `npm test -- --run tests/ui-smoke.test.ts`: 1 test file passed, 1 test passed.
+- Reviewed UI scope: first screen is a real dashboard shell with deterministic sample data; live API binding remains deferred.
+- Ran `npm test`: 6 test files passed, 14 tests passed.
+- Ran `npm run build`; initial failure found `exportProject` extra route argument and Vite/Vitest config typing mismatch.
+- Fixed `src/api/routes.ts` and `vite.config.ts`.
+- Re-ran `npm run build`: TypeScript and Vite production build passed.
+- Updated model routing per user direction: prefer `gpt-5.4` for most implementation/review work because it is cheaper; reserve `gpt-5.5 high` for final review, repeated failure diagnosis, or high-impact architecture checks.
+- Ran CLI smoke on a temporary project:
+  - `npm run cli -- init --project <temp>` initialized config.
+  - `npm run cli -- ingest --project <temp> --source codex --file <temp>/codex.txt` ingested 6 items, 4 relations, 4 issues.
+  - `npm run cli -- status --project <temp>` reported 6 items, 4 relations, 1 batch, 1 audit, visible node limit 60.
+  - `npm run cli -- review --project <temp>` displayed 4 audit issues.
+  - `npm run cli -- doctor --project <temp>` reported `doctor: ok`.
+- Attempted to start Vite dev server with `Start-Process -FilePath npm`; Windows could not resolve the executable metadata, so the next attempt will use `npm.cmd`.
+- Started Vite dev server with `npm.cmd` on http://127.0.0.1:4173, process id 17432.
+- Verified http://127.0.0.1:4173 returned HTTP 200.
+- Attempted Playwright UI smoke through local project import; failed because `playwright` is not installed as a project dependency. Next attempt will use an `npx --package playwright` temporary package.
+- Attempted Playwright UI smoke through `npx --package playwright`; module resolution still failed for the local script. Stopped Vite dev server and removed temporary smoke scripts.
+- Review Agent found four important contract issues: duplicate incremental ingest IDs, mutating `doctor`, ambiguous CSV API output, and evidence preview missing relation source refs.
+- Fixed incremental ingest IDs by adding per-run batch suffixes and batch-prefixed item/relation IDs.
+- Fixed `decision doctor` so it reports missing config without creating `.decision-map`.
+- Changed `/api/exports/csv` to return a JSON object with separate `items` and `relations` CSV strings.
+- Updated `/api/evidence` to resolve source refs from both items and relations; added a relation-only evidence regression.
+- Fixed global registry writes to use atomic temp-file rename and to recover from previously corrupted JSON.
+- Ran `npm test -- --run tests/cli-api.test.ts`: 1 test file passed, 4 tests passed.
+- Ran `npm test`: 6 test files passed, 16 tests passed.
+- Ran `npm run build`: TypeScript and Vite production build passed.
+- Ran final CLI smoke with pre-init `doctor`, repeated `ingest`, `status`, `review`, and post-init `doctor`; command chain exited 0 and reported 12 items, 8 relations, 2 batches, 2 audits after two ingests.
+- User clarified that API binding must be part of the UI, not just backend readiness.
+- Added a first-class `API 连接` button and connection panel to the browser UI, with editable API base URL, connection state, status counters, and sample-data fallback.
+- Added UI tests for opening the API connection panel and loading `/status`, `/graph`, and `/audits` through mocked fetch.
+- Ran `npm test -- --run tests/ui-smoke.test.ts`: 1 test file passed, 2 tests passed.
+- Ran `npm test`: 6 test files passed, 17 tests passed.
+- Ran `npm run build`: TypeScript and Vite production build passed.
+- Added Metaso/Apple-inspired node UI: soft colored node cards, dotted curved relation lines, relationship labels on lines, and multiple visible connection points per node.
+- Added conversation selection import API: `GET /api/conversations`, `GET /api/conversations/:id/preview`, and `POST /api/conversations/:id/import`.
+- Added a `会话导入` UI panel with conversation list, title/time/source/message count, preview messages, and confirm-before-import behavior.
+- Ran `npm test -- --run tests/cli-api.test.ts tests/ui-smoke.test.ts`: 2 test files passed, 8 tests passed.
+- Ran `npm test`: 6 test files passed, 19 tests passed.
+- Ran `npm run build`: TypeScript and Vite production build passed.
