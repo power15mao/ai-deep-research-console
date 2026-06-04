@@ -16,20 +16,19 @@
   - API connection panel in UI.
   - Conversation import API and UI.
   - Metaso/Apple-inspired node visuals.
-- Current working tree contains an in-progress UI V2 graph-first layout:
-  - `src/ui/App.tsx` and `src/ui/styles.css` are modified and not yet committed.
-  - The first screen now prioritizes the global graph stage.
-  - Question chain, audit, drafts, evidence, API, and conversation import are moved into a right-side drawer.
-  - The graph world is expanded to `2140 x 1420`, with draggable pan and draggable nodes.
-  - Sample nodes have been repositioned into a wider, calmer Metaso-like horizontal layout.
-  - Relation lines are larger, dotted, labeled, and routed from simplified left/right ports.
+- UI V2 graph workbench layout is implemented and committed:
+  - Commit `86372cd` matches the user-provided three-panel graph workbench target.
+  - First screen uses a top status header, left research-layer panel, central map canvas, and right inspector panel.
+  - Central map uses a `1580 x 980` draggable SVG/React graph world with draggable nodes.
+  - Sample nodes now describe the career-route / provable-portfolio decision chain shown in the target screenshot.
+  - Relation lines are dotted, labeled, color-layered, and routed from visible node ports.
+  - Bottom floating controls include `适配视图`, `重置画布`, `Provider Vault`, and `审计队列`.
 - Latest recorded verification:
   - `2026-06-04 npm test`: 6 files passed, 19 tests passed.
   - `2026-06-04 npm run build`: passed.
+  - `2026-06-04 Playwright screenshots`: desktop `2048x1024` and mobile `390x900` captured under ignored `output/playwright/`.
 - Workspace is now a git repository from this directory.
-- Current uncommitted files:
-  - `src/ui/App.tsx`
-  - `src/ui/styles.css`
+- Current working tree should be clean after commit `86372cd`.
 
 ## Key Code Addresses
 - UI app: `C:\Users\lbn79\Documents\Obsidian Vault\ai-deep-research-console\src\ui\App.tsx`
@@ -115,13 +114,13 @@
   - Selects and previews a conversation.
   - Imports after confirmation.
 - Graph area:
-  - Graph-first stage with compact header and right-side inspector drawer.
+  - Three-panel workbench: left research layers, central graph canvas, right selected-node inspector.
   - Metaso/Apple-inspired node card visual.
   - Dotted relation lines with labels.
-  - Simplified visible left/right ports per node in the current V2 worktree.
+  - Simplified visible left/right/bottom ports per node.
   - Drag to pan the graph world.
   - Drag nodes to rearrange the sample graph.
-  - Reset view button restores the default pan and node positions.
+  - Floating reset/fit controls restore the default pan and node positions.
 - Secondary panels:
   - Question chain.
   - Audit.
@@ -132,7 +131,8 @@
 
 ## Screenshot Context To Preserve
 - The user-provided screenshot records the latest UI discussion around:
-  - Default graph focus, with roughly 75% of the first screen devoted to the graph when the drawer is open.
+  - Target three-panel graph workbench with left layer list, center canvas, and right inspector.
+  - Default graph focus, with the center canvas receiving the main screen share on desktop.
   - Avoiding the wrong interpretation of "0.75" as canvas zoom; the intended direction is overall layout proportion plus local relation-line compression.
   - Continuing toward a 33-column layout / hidden-state short-line strategy for cleaner dense relation routing.
   - Keeping the UI work static and readable first; animation comes later.
@@ -140,7 +140,7 @@
   - A real favorite / 收藏 relation mode.
   - A formal 33-column layout algorithm.
   - Hidden-state-aware short-line routing.
-  - Browser-level screenshot verification.
+  - Real `/api/graph` data binding for the canvas nodes.
 
 ## Commands
 ```powershell
@@ -154,7 +154,7 @@ npm run dev -- --port 4173
 ```
 
 ## Known Caveats / Next Work
-- Browser-level Playwright verification previously failed because `playwright` was not installed/resolved in this project environment. Unit tests and Vite build pass.
+- Browser-level Playwright verification now works through temporary `npx playwright` commands; screenshots are ignored via `output/`.
 - The graph is still sample-driven visually; full binding of graph nodes to real `/api/graph` data should be the next major step.
 - Conversation source paths need real project config paths. Default `auto://...` placeholders are skipped by the scanner.
 - The current node layout is static and manually positioned. Later work should add:
