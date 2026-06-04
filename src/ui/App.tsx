@@ -12,6 +12,7 @@ type GraphNode = {
   label: string;
   title: string;
   body: string;
+  footer: string;
   x: number;
   y: number;
   width: number;
@@ -94,8 +95,8 @@ type InteractionState =
 type EdgeGeometry = GraphEdge & { d: string };
 
 const visibleNodeLimit = 60;
-const graphWidth = 2140;
-const graphHeight = 1420;
+const graphWidth = 1580;
+const graphHeight = 980;
 const viewportPadding = 24;
 
 const graphNodes: GraphNode[] = [
@@ -103,85 +104,92 @@ const graphNodes: GraphNode[] = [
     id: "root",
     tone: "root",
     label: "研究问题",
-    title: "我要整理复杂决策中的必要联系",
-    body: "从对话中导入会话、提取节点、显示全关系，并保持图谱仍然可读。",
-    x: 96,
-    y: 650,
-    width: 338,
-    height: 172,
-    ports: ["right"]
+    title: "这条职业路线能否形成可证明的作品集?",
+    body: "从对话、JD、项目证据里抽取问题链，判断路线是否可执行。",
+    footer: "high confidence · 6 sources",
+    x: 92,
+    y: 338,
+    width: 302,
+    height: 140,
+    ports: ["right", "bottom"]
   },
   {
     id: "clear-1",
     tone: "clear",
     label: "结论明确",
-    title: "节点保持轻量，详情放到右侧",
-    body: "图上只显示标题、状态和少量摘要，证据、来源、审计放入详情面板。",
-    x: 560,
-    y: 190,
-    width: 330,
-    height: 170,
+    title: "作品集必须展示端到端问题解决",
+    body: "单点技能不足以证明岗位匹配，需要场景、效率、交互和部署证据。",
+    footer: "claim · accepted",
+    x: 500,
+    y: 150,
+    width: 284,
+    height: 134,
     ports: ["left", "right"]
   },
   {
     id: "pending-1",
     tone: "pending",
     label: "结论待完善",
-    title: "默认显示全部关系，但要分层",
-    body: "关键链更实，普通关系更浅；线上的文字说明关系语义。",
-    x: 1100,
-    y: 210,
-    width: 342,
-    height: 178,
+    title: "AI 工具链可以成为差异化证明",
+    body: "需要确认招聘市场是否真的重视自动化研究与图谱表达。",
+    footer: "hypothesis · review",
+    x: 850,
+    y: 140,
+    width: 284,
+    height: 134,
     ports: ["left", "right"]
   },
   {
     id: "clear-2",
     tone: "clear",
     label: "结论明确",
-    title: "会话先预览再导入",
-    body: "名称、时间、来源和片段先进入选择面板，确认后才写入研究图。",
-    x: 1604,
-    y: 410,
-    width: 332,
-    height: 170,
+    title: "先做研究控制台，再接真实日志",
+    body: "先把阅读、证据和审计工作流做成可靠扩展框架。",
+    footer: "decision · locked",
+    x: 1038,
+    y: 338,
+    width: 302,
+    height: 138,
     ports: ["left"]
   },
   {
     id: "pending-2",
     tone: "pending",
-    label: "结论待完善",
-    title: "节点可有多个连接点",
-    body: "同一卡片上的不同关系使用不同端口，减少线条互相覆盖。",
-    x: 560,
-    y: 820,
-    width: 342,
-    height: 176,
+    label: "待验证",
+    title: "需要一组能被面试官快速理解的证明材料",
+    body: "包括问题定义、交互原型、数据来源、部署记录和复盘。",
+    footer: "test · medium",
+    x: 92,
+    y: 622,
+    width: 302,
+    height: 138,
     ports: ["left", "right"]
   },
   {
     id: "missing-1",
     tone: "missing",
     label: "信息缺失",
-    title: "真实日志的标题和时间格式仍需适配",
-    body: "Codex 与 Claude Code 的原始会话元数据需要分别解析和兜底。",
-    x: 1100,
-    y: 790,
-    width: 350,
-    height: 184,
+    title: "缺少目标市场近三个月 JD 样本",
+    body: "需要公开岗位证据来确认技能组合和作品集证明强度。",
+    footer: "evidence gap",
+    x: 500,
+    y: 520,
+    width: 284,
+    height: 134,
     ports: ["left", "right"]
   },
   {
     id: "pending-3",
-    tone: "pending",
-    label: "结论待完善",
-    title: "动画先后置",
-    body: "先固定静态视觉、层级和可读性，再做连线与节点进入动效。",
-    x: 1604,
-    y: 1040,
-    width: 330,
-    height: 166,
-    ports: ["left"]
+    tone: "missing",
+    label: "冲突风险",
+    title: "路线可能过度依赖工具叙事",
+    body: "如果缺少真实业务场景，图谱和自动化会被看成包装。",
+    footer: "risk · critical",
+    x: 850,
+    y: 520,
+    width: 284,
+    height: 134,
+    ports: ["left", "right"]
   }
 ];
 
@@ -190,7 +198,7 @@ const graphEdges: GraphEdge[] = [
     id: "edge-context",
     from: "root",
     to: "clear-1",
-    label: "背景驱动",
+    label: "解释",
     tone: "context",
     priority: "secondary",
     fromPort: 0,
@@ -200,17 +208,17 @@ const graphEdges: GraphEdge[] = [
     id: "edge-need",
     from: "root",
     to: "pending-2",
-    label: "需求",
-    tone: "context",
+    label: "证据材料",
+    tone: "dependency",
     priority: "secondary",
-    fromPort: 0,
+    fromPort: 1,
     toPort: 0
   },
   {
     id: "edge-support",
     from: "clear-1",
     to: "pending-1",
-    label: "支持",
+    label: "延展",
     tone: "support",
     priority: "primary",
     fromPort: 1,
@@ -220,7 +228,7 @@ const graphEdges: GraphEdge[] = [
     id: "edge-impact",
     from: "clear-1",
     to: "clear-2",
-    label: "影响",
+    label: "包含",
     tone: "support",
     priority: "primary",
     fromPort: 1,
@@ -230,7 +238,7 @@ const graphEdges: GraphEdge[] = [
     id: "edge-source",
     from: "pending-1",
     to: "missing-1",
-    label: "数据来源",
+    label: "风险",
     tone: "risk",
     priority: "primary",
     fromPort: 1,
@@ -240,7 +248,7 @@ const graphEdges: GraphEdge[] = [
     id: "edge-port",
     from: "pending-2",
     to: "missing-1",
-    label: "多连接点",
+    label: "补证",
     tone: "dependency",
     priority: "secondary",
     fromPort: 1,
@@ -250,8 +258,8 @@ const graphEdges: GraphEdge[] = [
     id: "edge-later",
     from: "missing-1",
     to: "pending-3",
-    label: "后置",
-    tone: "dependency",
+    label: "风险",
+    tone: "risk",
     priority: "secondary",
     fromPort: 1,
     toPort: 0
@@ -364,6 +372,14 @@ const drawerLabels: Record<DrawerView, string> = {
   conversations: "会话导入"
 };
 
+const layerFilters = [
+  { id: "all", label: "全部关系", count: 42 },
+  { id: "key", label: "关键链路", count: 12 },
+  { id: "risk", label: "风险 / 冲突", count: 8 },
+  { id: "evidence", label: "证据不足", count: 5 },
+  { id: "questions", label: "问题链", count: 9 }
+];
+
 const nodeEvidenceMap: Record<string, string[]> = {
   root: ["ev-001", "ev-002"],
   "clear-1": ["ev-001"],
@@ -389,7 +405,8 @@ export default function App() {
   const [selectedConversation, setSelectedConversation] = useState<ConversationSummary | null>(null);
   const [previewMessages, setPreviewMessages] = useState<PreviewMessage[]>([]);
   const [importResult, setImportResult] = useState<ConversationImportResult | null>(null);
-  const [pan, setPan] = useState({ x: -42, y: -170 });
+  const [activeLayer, setActiveLayer] = useState("all");
+  const [pan, setPan] = useState({ x: 0, y: 0 });
   const [interaction, setInteraction] = useState<InteractionState | null>(null);
   const [nodePositions, setNodePositions] = useState<NodePosition>(() =>
     Object.fromEntries(graphNodes.map((node) => [node.id, { x: node.x, y: node.y }]))
@@ -594,75 +611,162 @@ export default function App() {
   }
 
   function resetGraphView() {
-    setPan({ x: -42, y: -170 });
+    setPan({ x: 0, y: 0 });
     setNodePositions(Object.fromEntries(graphNodes.map((node) => [node.id, { x: node.x, y: node.y }])));
   }
 
   return (
-    <main className="console-shell console-shell--graph" aria-labelledby="console-title">
-      <header className="console-header console-header--compact">
-        <div>
-          <p className="eyebrow">AI Deep Research Console V1</p>
-          <h1 id="console-title">项目研究控制台</h1>
-          <p className="header-note">主界面只保留全局簇图，问题链、审计、草稿、证据与导入都收进右侧抽屉。</p>
+    <main className="workbench-shell" aria-labelledby="console-title">
+      <header className="workbench-header">
+        <div className="brand-lockup">
+          <span className="brand-mark" />
+          <div>
+            <h1 id="console-title">AI Deep Research Console</h1>
+            <p>Graph Workbench · UI V2 map canvas preview</p>
+          </div>
         </div>
-        <dl className="run-strip" aria-label="当前批次概况">
+        <dl className="status-pills" aria-label="当前批次概况">
           <div>
-            <dt>可见节点</dt>
-            <dd>
-              {activeItemCount}/{activeVisibleLimit}
-            </dd>
+            <dt>Lumin</dt>
+            <dd>healthy</dd>
           </div>
           <div>
-            <dt>待审问题</dt>
+            <dt>model</dt>
+            <dd>gpt-5.4</dd>
+          </div>
+          <div>
+            <dt>nodes</dt>
+            <dd>{activeItemCount}/{activeVisibleLimit}</dd>
+          </div>
+          <div>
+            <dt>reviews</dt>
             <dd>{activeAuditCount}</dd>
-          </div>
-          <div>
-            <dt>草稿</dt>
-            <dd>{activeDraftCount}</dd>
           </div>
         </dl>
       </header>
 
-      <section className="graph-shell" aria-label="研究控制台第一屏">
-        <div className="graph-toolbar">
-          <div className="graph-toolbar-main">
-            <div>
-              <p className="panel-kicker">Domain Map</p>
-              <h2>全局簇图</h2>
+      <section className="workbench-layout" aria-label="研究控制台第一屏">
+        <aside className="layer-panel">
+          <div className="layer-heading">
+            <h2>研究图层</h2>
+            <span>FOCUS</span>
+          </div>
+          <label className="layer-search">
+            <span className="sr-only">搜索图层</span>
+            <input placeholder="搜索问题、证据、风险..." />
+          </label>
+          <div className="layer-list" aria-label="关系图层">
+            {layerFilters.map((filter) => (
+              <button
+                aria-pressed={activeLayer === filter.id}
+                className={`layer-filter ${activeLayer === filter.id ? "layer-filter--active" : ""}`}
+                key={filter.id}
+                type="button"
+                onClick={() => setActiveLayer(filter.id)}
+              >
+                <span>{filter.label}</span>
+                <strong>{filter.count}</strong>
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        <section className="map-panel">
+          <div
+            className={`graph-viewport ${interaction?.kind === "pan" ? "graph-viewport--panning" : ""}`}
+            data-testid="graph-viewport"
+            onPointerDown={handleViewportPointerDown}
+          >
+            <div className="map-status-badge">
+              <span>全局簇图工作台 · Map Canvas · 关系路由已启用</span>
+              <strong>60%</strong>
             </div>
-            <div className="graph-toolbar-meta">
-              <span className="budget-pill">全部关系默认可见</span>
-              <span className="plain-meta">当前选中: {selectedNode.title}</span>
+            <div className="graph-world" style={{ transform: `translate3d(${pan.x}px, ${pan.y}px, 0)` }}>
+              <svg className="relation-layer" viewBox={`0 0 ${graphWidth} ${graphHeight}`} aria-hidden="true">
+                <defs>
+                  {edgeGeometry.map((edge) => (
+                    <path id={edge.id} d={edge.d} key={edge.id} />
+                  ))}
+                </defs>
+                {edgeGeometry.map((edge) => (
+                  <g className={`relation relation--${edge.tone} relation--${edge.priority}`} key={edge.id}>
+                    <use href={`#${edge.id}`} />
+                    <text>
+                      <textPath href={`#${edge.id}`} startOffset="50%">
+                        {edge.label}
+                      </textPath>
+                    </text>
+                  </g>
+                ))}
+              </svg>
+
+              {graphNodes.map((node) => {
+                const position = nodePositions[node.id];
+                const dragging = interaction?.kind === "node" && interaction.nodeId === node.id;
+                return (
+                  <button
+                    aria-pressed={selectedNodeId === node.id}
+                    className={`research-node research-node--${node.tone} ${selectedNodeId === node.id ? "research-node--selected" : ""} ${dragging ? "research-node--dragging" : ""}`}
+                    data-testid={`graph-node-${node.id}`}
+                    key={node.id}
+                    style={
+                      {
+                        width: `${node.width}px`,
+                        minHeight: `${node.height}px`,
+                        transform: `translate3d(${position.x}px, ${position.y}px, 0)`
+                      } as CSSProperties
+                    }
+                    type="button"
+                    onClick={() => setSelectedNodeId(node.id)}
+                    onPointerDown={(event) => handleNodePointerDown(event, node.id)}
+                  >
+                    {node.ports.map((port, index) => (
+                      <span
+                        className={`node-port node-port--${port} node-port--${index + 1}`}
+                        key={`${node.id}-${port}-${index}`}
+                      />
+                    ))}
+                    <div className="node-heading">
+                      <span className="node-tone-mark" />
+                      <strong>{node.label}</strong>
+                      <span className="node-doc-mark" aria-hidden="true" />
+                    </div>
+                    <h3>{node.title}</h3>
+                    <p>{node.body}</p>
+                    <small>{node.footer}</small>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="map-controls" aria-label="画布工具">
+              <button className="map-control map-control--primary" type="button" onClick={resetGraphView}>
+                适配视图
+              </button>
+              <button className="map-control" type="button" onClick={resetGraphView}>
+                重置画布
+              </button>
+              <button className="map-control" type="button" onClick={() => setActiveDrawer("api")}>
+                Provider Vault
+              </button>
+              <button className="map-control" type="button" onClick={() => setActiveDrawer("audit")}>
+                审计队列
+              </button>
             </div>
           </div>
-          <div className="drawer-launchers" aria-label="侧边栏入口">
-            <button
-              className={`drawer-toggle ${activeDrawer === "chain" ? "drawer-toggle--active" : ""}`}
-              data-testid="drawer-toggle-chain"
-              type="button"
-              onClick={() => toggleDrawer("chain")}
-            >
-              问题链
+        </section>
+
+        <aside className="inspector-panel" data-testid="side-drawer">
+          <div className="inspector-heading">
+            <p className="panel-kicker">Inspector · Selected Node</p>
+            <button aria-label="收起详情" type="button">
+              ›
             </button>
+          </div>
+          <h2>{selectedNode.title}</h2>
+          <p className="inspector-lead">选中节点时，右侧只讲这个节点的证据、关系和审计风险。背景节点退后，相关路径变清晰。</p>
+          <div className="inspector-actions" aria-label="详情入口">
             <button
-              className={`drawer-toggle ${activeDrawer === "audit" ? "drawer-toggle--active" : ""}`}
-              data-testid="drawer-toggle-audit"
-              type="button"
-              onClick={() => toggleDrawer("audit")}
-            >
-              变更审计
-            </button>
-            <button
-              className={`drawer-toggle ${activeDrawer === "drafts" ? "drawer-toggle--active" : ""}`}
-              data-testid="drawer-toggle-drafts"
-              type="button"
-              onClick={() => toggleDrawer("drafts")}
-            >
-              草稿区
-            </button>
-            <button
-              className={`drawer-toggle ${activeDrawer === "evidence" ? "drawer-toggle--active" : ""}`}
+              className={activeDrawer === "evidence" || !activeDrawer ? "inspector-chip inspector-chip--active" : "inspector-chip"}
               data-testid="drawer-toggle-evidence"
               type="button"
               onClick={() => toggleDrawer("evidence")}
@@ -670,7 +774,31 @@ export default function App() {
               证据预览
             </button>
             <button
-              className={`drawer-toggle drawer-toggle--solid ${activeDrawer === "api" ? "drawer-toggle--active" : ""}`}
+              className={activeDrawer === "chain" ? "inspector-chip inspector-chip--active" : "inspector-chip"}
+              data-testid="drawer-toggle-chain"
+              type="button"
+              onClick={() => toggleDrawer("chain")}
+            >
+              问题链
+            </button>
+            <button
+              className={activeDrawer === "audit" ? "inspector-chip inspector-chip--active" : "inspector-chip"}
+              data-testid="drawer-toggle-audit"
+              type="button"
+              onClick={() => toggleDrawer("audit")}
+            >
+              变更审计
+            </button>
+            <button
+              className={activeDrawer === "drafts" ? "inspector-chip inspector-chip--active" : "inspector-chip"}
+              data-testid="drawer-toggle-drafts"
+              type="button"
+              onClick={() => toggleDrawer("drafts")}
+            >
+              草稿区
+            </button>
+            <button
+              className={activeDrawer === "api" ? "inspector-chip inspector-chip--active" : "inspector-chip"}
               data-testid="api-settings-button"
               type="button"
               onClick={() => toggleDrawer("api")}
@@ -678,7 +806,7 @@ export default function App() {
               API 连接
             </button>
             <button
-              className={`drawer-toggle drawer-toggle--light ${activeDrawer === "conversations" ? "drawer-toggle--active" : ""}`}
+              className={activeDrawer === "conversations" ? "inspector-chip inspector-chip--active" : "inspector-chip"}
               data-testid="conversation-import-button"
               type="button"
               onClick={openConversationImport}
@@ -686,95 +814,6 @@ export default function App() {
               会话导入
             </button>
           </div>
-        </div>
-
-        <div className={`workspace-shell ${activeDrawer ? "workspace-shell--drawer-open" : "workspace-shell--drawer-closed"}`}>
-          <section className="graph-stage">
-            <div className="stage-banner">
-              <span>拖动画布浏览，拖动卡片整理；点击卡片后再去右侧看细节。</span>
-              <button className="reset-view-button" type="button" onClick={resetGraphView}>
-                重置视图
-              </button>
-            </div>
-            <div
-              className={`graph-viewport ${interaction?.kind === "pan" ? "graph-viewport--panning" : ""}`}
-              data-testid="graph-viewport"
-              onPointerDown={handleViewportPointerDown}
-            >
-              <div className="graph-world" style={{ transform: `translate3d(${pan.x}px, ${pan.y}px, 0)` }}>
-                <svg className="relation-layer" viewBox={`0 0 ${graphWidth} ${graphHeight}`} aria-hidden="true">
-                  <defs>
-                    {edgeGeometry.map((edge) => (
-                      <path id={edge.id} d={edge.d} key={edge.id} />
-                    ))}
-                  </defs>
-                  {edgeGeometry.map((edge) => (
-                    <g className={`relation relation--${edge.tone} relation--${edge.priority}`} key={edge.id}>
-                      <use href={`#${edge.id}`} />
-                      <text>
-                        <textPath href={`#${edge.id}`} startOffset="50%">
-                          {edge.label}
-                        </textPath>
-                      </text>
-                    </g>
-                  ))}
-                </svg>
-
-                {graphNodes.map((node) => {
-                  const position = nodePositions[node.id];
-                  const dragging = interaction?.kind === "node" && interaction.nodeId === node.id;
-                  return (
-                    <button
-                      aria-pressed={selectedNodeId === node.id}
-                      className={`research-node research-node--${node.tone} ${selectedNodeId === node.id ? "research-node--selected" : ""} ${dragging ? "research-node--dragging" : ""}`}
-                      data-testid={`graph-node-${node.id}`}
-                      key={node.id}
-                      style={
-                        {
-                          width: `${node.width}px`,
-                          minHeight: `${node.height}px`,
-                          transform: `translate3d(${position.x}px, ${position.y}px, 0)`
-                        } as CSSProperties
-                      }
-                      type="button"
-                      onClick={() => setSelectedNodeId(node.id)}
-                      onPointerDown={(event) => handleNodePointerDown(event, node.id)}
-                    >
-                      {node.ports.map((port, index) => (
-                        <span
-                          className={`node-port node-port--${port} node-port--${index + 1}`}
-                          key={`${node.id}-${port}-${index}`}
-                        />
-                      ))}
-                      <div className="node-heading">
-                        <span className="node-tone-mark" />
-                        <strong>{node.label}</strong>
-                        <span className="node-doc-mark" aria-hidden="true" />
-                      </div>
-                      <h3>{node.title}</h3>
-                      <p>{node.body}</p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </section>
-
-          <aside
-            className={`side-drawer ${activeDrawer ? "side-drawer--open" : "side-drawer--closed"}`}
-            data-testid="side-drawer"
-          >
-            {activeDrawer ? (
-              <>
-                <div className="side-drawer-heading">
-                  <div>
-                    <p className="panel-kicker">Inspector</p>
-                    <h2>{drawerLabels[activeDrawer]}</h2>
-                  </div>
-                  <button className="drawer-close" type="button" onClick={() => setActiveDrawer(null)}>
-                    收起
-                  </button>
-                </div>
 
                 {activeDrawer === "chain" ? (
                   <>
@@ -828,18 +867,17 @@ export default function App() {
                   </ul>
                 ) : null}
 
-                {activeDrawer === "evidence" ? (
+                {activeDrawer === "evidence" || !activeDrawer ? (
                   <>
-                    <section className="selected-node-card">
-                      <div className="node-heading">
-                        <span className="node-tone-mark" />
-                        <strong>{selectedNode.label}</strong>
-                        <small>已选中</small>
-                      </div>
-                      <h3>{selectedNode.title}</h3>
-                      <p>{selectedNode.body}</p>
-                    </section>
                     <ul className="evidence-list">
+                      <li className="selected-node-card">
+                        <div className="evidence-source">
+                          <span>{selectedNode.label}</span>
+                          <span>已选中</span>
+                        </div>
+                        <h3>{selectedNode.title}</h3>
+                        <p>{selectedNode.body}</p>
+                      </li>
                       {selectedEvidence.map((evidence) => (
                         <li key={evidence.id}>
                           <div className="evidence-source">
@@ -984,16 +1022,7 @@ export default function App() {
                     ) : null}
                   </section>
                 ) : null}
-              </>
-            ) : (
-              <div className="drawer-empty">
-                <p className="panel-kicker">Inspector</p>
-                <h2>保持主图清爽</h2>
-                <p>右上角打开问题链、审计、草稿、证据、API 或会话导入。主舞台只留给图本身。</p>
-              </div>
-            )}
-          </aside>
-        </div>
+        </aside>
       </section>
     </main>
   );

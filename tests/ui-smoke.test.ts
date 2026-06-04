@@ -5,7 +5,7 @@ import { act } from "react";
 import App from "../src/ui/App";
 
 describe("AI Deep Research Console UI", () => {
-  it("renders the V1 first-screen console panels", async () => {
+  it("renders the V2 graph workbench shell", async () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
 
@@ -13,7 +13,22 @@ describe("AI Deep Research Console UI", () => {
       createRoot(host).render(createElement(App));
     });
 
-    for (const label of ["全局簇图", "结论明确", "结论待完善", "信息缺失", "数据来源", "多连接点", "问题链", "变更审计", "草稿区", "证据预览", "API 连接"]) {
+    for (const label of [
+      "AI Deep Research Console",
+      "研究图层",
+      "全部关系",
+      "全局簇图工作台",
+      "关系路由已启用",
+      "这条职业路线能否形成可证明的作品集",
+      "作品集必须展示端到端问题解决",
+      "Inspector · Selected Node",
+      "适配视图",
+      "Provider Vault",
+      "问题链",
+      "变更审计",
+      "证据预览",
+      "API 连接"
+    ]) {
       expect(host.textContent).toContain(label);
     }
 
