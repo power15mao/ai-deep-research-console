@@ -16,10 +16,20 @@
   - API connection panel in UI.
   - Conversation import API and UI.
   - Metaso/Apple-inspired node visuals.
+- Current working tree contains an in-progress UI V2 graph-first layout:
+  - `src/ui/App.tsx` and `src/ui/styles.css` are modified and not yet committed.
+  - The first screen now prioritizes the global graph stage.
+  - Question chain, audit, drafts, evidence, API, and conversation import are moved into a right-side drawer.
+  - The graph world is expanded to `2140 x 1420`, with draggable pan and draggable nodes.
+  - Sample nodes have been repositioned into a wider, calmer Metaso-like horizontal layout.
+  - Relation lines are larger, dotted, labeled, and routed from simplified left/right ports.
 - Latest recorded verification:
-  - `npm test`: 6 files passed, 19 tests passed.
-  - `npm run build`: passed.
-- Workspace is not a git repository from this directory.
+  - `2026-06-04 npm test`: 6 files passed, 19 tests passed.
+  - `2026-06-04 npm run build`: passed.
+- Workspace is now a git repository from this directory.
+- Current uncommitted files:
+  - `src/ui/App.tsx`
+  - `src/ui/styles.css`
 
 ## Key Code Addresses
 - UI app: `C:\Users\lbn79\Documents\Obsidian Vault\ai-deep-research-console\src\ui\App.tsx`
@@ -74,6 +84,7 @@
   - Linear: restrained density and status clarity.
   - Langfuse-like structure for AI session/trace thinking.
 - Kumu is not a visual reference. It is only a weak functional reference for complex relation management.
+- Local `AGENTS.md` instruction for this vault: `凡事优先github`. Before inventing major graph/layout behavior, check mature GitHub references first.
 
 ## Node UI Requirements
 - Nodes should look like the user screenshots:
@@ -104,14 +115,32 @@
   - Selects and previews a conversation.
   - Imports after confirmation.
 - Graph area:
+  - Graph-first stage with compact header and right-side inspector drawer.
   - Metaso/Apple-inspired node card visual.
   - Dotted relation lines with labels.
-  - Multiple visible ports per node.
+  - Simplified visible left/right ports per node in the current V2 worktree.
+  - Drag to pan the graph world.
+  - Drag nodes to rearrange the sample graph.
+  - Reset view button restores the default pan and node positions.
 - Secondary panels:
   - Question chain.
   - Audit.
   - Drafts.
   - Evidence preview.
+  - API connection.
+  - Conversation import.
+
+## Screenshot Context To Preserve
+- The user-provided screenshot records the latest UI discussion around:
+  - Default graph focus, with roughly 75% of the first screen devoted to the graph when the drawer is open.
+  - Avoiding the wrong interpretation of "0.75" as canvas zoom; the intended direction is overall layout proportion plus local relation-line compression.
+  - Continuing toward a 33-column layout / hidden-state short-line strategy for cleaner dense relation routing.
+  - Keeping the UI work static and readable first; animation comes later.
+- Not yet implemented from that discussion:
+  - A real favorite / 收藏 relation mode.
+  - A formal 33-column layout algorithm.
+  - Hidden-state-aware short-line routing.
+  - Browser-level screenshot verification.
 
 ## Commands
 ```powershell
@@ -128,10 +157,13 @@ npm run dev -- --port 4173
 - Browser-level Playwright verification previously failed because `playwright` was not installed/resolved in this project environment. Unit tests and Vite build pass.
 - The graph is still sample-driven visually; full binding of graph nodes to real `/api/graph` data should be the next major step.
 - Conversation source paths need real project config paths. Default `auto://...` placeholders are skipped by the scanner.
-- The current node layout is static. Later work should add:
+- The current node layout is static and manually positioned. Later work should add:
   - Layout from real graph data.
+  - 33-column or equivalent deterministic layout for dense relation maps.
   - Node selection detail panel.
   - Hover relation highlighting.
+  - Hidden-state-aware relation shortening.
+  - Optional favorite / 收藏 line mode if the user still wants it.
   - Optional animation after static UI is approved.
 - Need a better settings flow for configuring real Codex / Claude Code log folders.
 - If opening a new Codex thread, start by reading this file, then `task_plan.md`, `progress.md`, `src/ui/App.tsx`, `src/pipeline/conversations.ts`, and `src/api/routes.ts`.

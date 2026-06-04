@@ -94,8 +94,8 @@ type InteractionState =
 type EdgeGeometry = GraphEdge & { d: string };
 
 const visibleNodeLimit = 60;
-const graphWidth = 1680;
-const graphHeight = 1080;
+const graphWidth = 2140;
+const graphHeight = 1420;
 const viewportPadding = 24;
 
 const graphNodes: GraphNode[] = [
@@ -106,10 +106,10 @@ const graphNodes: GraphNode[] = [
     title: "我要整理复杂决策中的必要联系",
     body: "从对话中导入会话、提取节点、显示全关系，并保持图谱仍然可读。",
     x: 96,
-    y: 384,
-    width: 324,
-    height: 168,
-    ports: ["right", "bottom"]
+    y: 650,
+    width: 338,
+    height: 172,
+    ports: ["right"]
   },
   {
     id: "clear-1",
@@ -117,11 +117,11 @@ const graphNodes: GraphNode[] = [
     label: "结论明确",
     title: "节点保持轻量，详情放到右侧",
     body: "图上只显示标题、状态和少量摘要，证据、来源、审计放入详情面板。",
-    x: 468,
-    y: 120,
-    width: 302,
-    height: 164,
-    ports: ["left", "right", "bottom"]
+    x: 560,
+    y: 190,
+    width: 330,
+    height: 170,
+    ports: ["left", "right"]
   },
   {
     id: "pending-1",
@@ -129,11 +129,11 @@ const graphNodes: GraphNode[] = [
     label: "结论待完善",
     title: "默认显示全部关系，但要分层",
     body: "关键链更实，普通关系更浅；线上的文字说明关系语义。",
-    x: 860,
-    y: 146,
-    width: 314,
-    height: 174,
-    ports: ["left", "right", "bottom"]
+    x: 1100,
+    y: 210,
+    width: 342,
+    height: 178,
+    ports: ["left", "right"]
   },
   {
     id: "clear-2",
@@ -141,11 +141,11 @@ const graphNodes: GraphNode[] = [
     label: "结论明确",
     title: "会话先预览再导入",
     body: "名称、时间、来源和片段先进入选择面板，确认后才写入研究图。",
-    x: 1244,
-    y: 318,
-    width: 304,
-    height: 164,
-    ports: ["left", "top", "bottom"]
+    x: 1604,
+    y: 410,
+    width: 332,
+    height: 170,
+    ports: ["left"]
   },
   {
     id: "pending-2",
@@ -153,11 +153,11 @@ const graphNodes: GraphNode[] = [
     label: "结论待完善",
     title: "节点可有多个连接点",
     body: "同一卡片上的不同关系使用不同端口，减少线条互相覆盖。",
-    x: 452,
-    y: 712,
-    width: 314,
-    height: 170,
-    ports: ["left", "right", "top"]
+    x: 560,
+    y: 820,
+    width: 342,
+    height: 176,
+    ports: ["left", "right"]
   },
   {
     id: "missing-1",
@@ -165,11 +165,11 @@ const graphNodes: GraphNode[] = [
     label: "信息缺失",
     title: "真实日志的标题和时间格式仍需适配",
     body: "Codex 与 Claude Code 的原始会话元数据需要分别解析和兜底。",
-    x: 866,
-    y: 704,
-    width: 320,
-    height: 176,
-    ports: ["left", "right", "top"]
+    x: 1100,
+    y: 790,
+    width: 350,
+    height: 184,
+    ports: ["left", "right"]
   },
   {
     id: "pending-3",
@@ -177,11 +177,11 @@ const graphNodes: GraphNode[] = [
     label: "结论待完善",
     title: "动画先后置",
     body: "先固定静态视觉、层级和可读性，再做连线与节点进入动效。",
-    x: 1268,
-    y: 818,
-    width: 292,
-    height: 160,
-    ports: ["left", "top"]
+    x: 1604,
+    y: 1040,
+    width: 330,
+    height: 166,
+    ports: ["left"]
   }
 ];
 
@@ -203,8 +203,8 @@ const graphEdges: GraphEdge[] = [
     label: "需求",
     tone: "context",
     priority: "secondary",
-    fromPort: 1,
-    toPort: 2
+    fromPort: 0,
+    toPort: 0
   },
   {
     id: "edge-support",
@@ -223,7 +223,7 @@ const graphEdges: GraphEdge[] = [
     label: "影响",
     tone: "support",
     priority: "primary",
-    fromPort: 2,
+    fromPort: 1,
     toPort: 0
   },
   {
@@ -233,8 +233,8 @@ const graphEdges: GraphEdge[] = [
     label: "数据来源",
     tone: "risk",
     priority: "primary",
-    fromPort: 2,
-    toPort: 2
+    fromPort: 1,
+    toPort: 0
   },
   {
     id: "edge-port",
@@ -389,7 +389,7 @@ export default function App() {
   const [selectedConversation, setSelectedConversation] = useState<ConversationSummary | null>(null);
   const [previewMessages, setPreviewMessages] = useState<PreviewMessage[]>([]);
   const [importResult, setImportResult] = useState<ConversationImportResult | null>(null);
-  const [pan, setPan] = useState({ x: -90, y: -78 });
+  const [pan, setPan] = useState({ x: -42, y: -170 });
   const [interaction, setInteraction] = useState<InteractionState | null>(null);
   const [nodePositions, setNodePositions] = useState<NodePosition>(() =>
     Object.fromEntries(graphNodes.map((node) => [node.id, { x: node.x, y: node.y }]))
@@ -594,7 +594,7 @@ export default function App() {
   }
 
   function resetGraphView() {
-    setPan({ x: -90, y: -78 });
+    setPan({ x: -42, y: -170 });
     setNodePositions(Object.fromEntries(graphNodes.map((node) => [node.id, { x: node.x, y: node.y }])));
   }
 
@@ -688,7 +688,7 @@ export default function App() {
           </div>
         </div>
 
-        <div className="workspace-shell">
+        <div className={`workspace-shell ${activeDrawer ? "workspace-shell--drawer-open" : "workspace-shell--drawer-closed"}`}>
           <section className="graph-stage">
             <div className="stage-banner">
               <span>拖动画布浏览，拖动卡片整理；点击卡片后再去右侧看细节。</span>
@@ -749,7 +749,7 @@ export default function App() {
                       <div className="node-heading">
                         <span className="node-tone-mark" />
                         <strong>{node.label}</strong>
-                        <small>{selectedNodeId === node.id ? "当前" : "节点"}</small>
+                        <span className="node-doc-mark" aria-hidden="true" />
                       </div>
                       <h3>{node.title}</h3>
                       <p>{node.body}</p>
@@ -1034,7 +1034,9 @@ function buildEdgePath(edge: GraphEdge, nodePositions: NodePosition) {
 
   const from = resolvePortPosition(fromNode, nodePositions[edge.from], edge.fromPort);
   const to = resolvePortPosition(toNode, nodePositions[edge.to], edge.toPort);
-  const spread = Math.max(96, Math.abs(to.x - from.x) * 0.32 + Math.abs(to.y - from.y) * 0.18);
+  const horizontalDistance = Math.abs(to.x - from.x);
+  const verticalDistance = Math.abs(to.y - from.y);
+  const spread = Math.min(390, Math.max(190, horizontalDistance * 0.46 + verticalDistance * 0.1));
   const c1 = offsetControlPoint(from, spread);
   const c2 = offsetControlPoint(to, spread);
 
@@ -1043,11 +1045,7 @@ function buildEdgePath(edge: GraphEdge, nodePositions: NodePosition) {
 
 function resolvePortPosition(node: GraphNode, position: { x: number; y: number }, portIndex: number) {
   const side = node.ports[portIndex] ?? "right";
-  const portsOnSide = node.ports.filter((port) => port === side).length;
-  const orderOnSide = node.ports
-    .slice(0, portIndex + 1)
-    .filter((port) => port === side).length;
-  const ratio = orderOnSide / (portsOnSide + 1);
+  const ratio = 0.5;
 
   if (side === "left") {
     return { x: position.x, y: position.y + node.height * ratio, side };
