@@ -10,6 +10,7 @@ let roots: string[] = [];
 
 async function makeRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "decision-export-"));
+  process.env.DECISION_MAP_HOME = join(root, ".global-decision-map");
   roots.push(root);
   return root;
 }

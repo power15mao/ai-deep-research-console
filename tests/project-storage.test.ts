@@ -16,6 +16,7 @@ let tempRoots: string[] = [];
 
 async function makeRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "decision-console-"));
+  process.env.DECISION_MAP_HOME = join(root, ".global-decision-map");
   tempRoots.push(root);
   return root;
 }
@@ -70,4 +71,3 @@ describe("project storage", () => {
     expect(await readRelations(root)).toEqual([relation]);
   });
 });
-

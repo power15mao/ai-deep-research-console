@@ -13,6 +13,7 @@ let tempRoots: string[] = [];
 
 async function makeRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), "decision-cli-api-"));
+  process.env.DECISION_MAP_HOME = join(root, ".global-decision-map");
   tempRoots.push(root);
   return root;
 }

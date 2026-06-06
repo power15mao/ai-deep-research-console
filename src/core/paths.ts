@@ -16,10 +16,12 @@ export function resolveProjectDataPath(projectRoot: string, name: string): strin
 }
 
 export function resolveGlobalDecisionDir(): string {
+  if (process.env.DECISION_MAP_HOME) {
+    return resolve(process.env.DECISION_MAP_HOME);
+  }
   return join(homedir(), ".decision-map");
 }
 
 export function resolveGlobalRegistryPath(): string {
   return join(resolveGlobalDecisionDir(), "registry.json");
 }
-
