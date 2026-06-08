@@ -138,6 +138,24 @@ main.panning { cursor: grabbing; }
 .node.t-counter    { --node-acc: var(--co-acc); --node-bd: var(--co-bd); background: var(--co-bg); }
 .node.t-conclusion { --node-acc: var(--cl-acc); --node-bd: var(--cl-bd); background: var(--cl-bg); }
 
+/* ── Inline evidence list inside claim card ── */
+.node-evidence-list {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--e-bd);
+}
+.node-ev-item {
+  display: flex; align-items: flex-start; gap: 5px;
+  padding: 2px 0;
+  font-size: 10.5px; color: var(--text-2); line-height: 1.35;
+}
+.node-ev-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--e-acc); flex-shrink: 0; margin-top: 4px;
+}
+.node-ev-text { flex: 1; }
+.node-ev-src { font-size: 9px; color: var(--text-3); }
+
 /* ── UE Blueprint-style claim node ── */
 .node.t-claim.blueprint {
   width: 290px;
@@ -750,24 +768,44 @@ let canvasW = 0, canvasH = 0;
 const BP_W = 290;  // blueprint claim width
 
 function visibleEvs(claimId) {
-  const all = EDGES.filter(e => e.target === claimId && e.type === 'supports').map(e => e.source);
-  if (nodeMode === 'top' || nodeMode === 'blueprint') return [];
-  return all;
+  // evidence is always inlined into the claim card — never placed on canvas
+  return [];
 }
 function visibleCts(claimId) {
   const all = EDGES.filter(e => e.target === claimId && e.type === 'challenges').map(e => e.source);
   if (nodeMode === 'top' || nodeMode === 'blueprint') return [];
   return all;
 }
+function inlineEvs(claimId) {
+  // evidence nodes belonging to this claim, for inline rendering in card
+  return EDGES.filter(e => e.target === claimId && e.type === 'supports')
+              .map(e => NODE_MAP[e.source]).filter(Boolean);
+}
 function isNodeRendered(id) {
   const n = NODE_MAP[id];
   if (!n) return false;
+  // evidence is never a standalone canvas node — always inlined
+  if (n.type === 'evidence') return false;
   if (nodeMode === 'detail') return true;
   return n.type === 'question' || n.type === 'claim' || n.type === 'conclusion';
 }
 function isEdgeRendered(e) {
+  // supports edges are never drawn — evidence is inlined into claim card
+  if (e.type === 'supports') return false;
   if (nodeMode === 'detail') return true;
   return e.type === 'requires' || e.type === 'derives';
+}
+function effectiveNodeH(id) {
+  const n = NODE_MAP[id];
+  if (!n) return NODE_H;
+  if (n.type === 'claim') {
+    const el = document.querySelector(`.node[data-id="${id}"]`);
+    if (el) return el.offsetHeight || NODE_H;
+    // estimate before DOM exists: header + ev rows
+    const evCount = EDGES.filter(e => e.target === id && e.type === 'supports').length;
+    return NODE_H + (evCount > 0 ? 8 + evCount * 22 : 0);
+  }
+  return NODE_H;
 }
 function effectiveNodeW(id) {
   const n = NODE_MAP[id];
@@ -807,33 +845,21 @@ function positionCluster(claimId, x, y, alreadyPlaced) {
   let clusterClaimX = null;
 
   claimChain.forEach((cid, chainIdx) => {
-    const evidences = visibleEvs(cid);
-    const counters  = visibleCts(cid);
+    const counters   = visibleCts(cid);
     const ROWS = 4;
-    const evCols = evidences.length === 0 ? 0 : Math.ceil(evidences.length / ROWS);
     const ctCols = counters.length === 0 ? 0 : Math.ceil(counters.length / ROWS);
-    const rows = Math.min(Math.max(evidences.length, counters.length, 1), ROWS);
     const claimNodeW = effectiveNodeW(cid);
+    const claimNodeH = effectiveNodeH(cid);
 
-    evidences.forEach((id, i) => {
-      const col = Math.floor(i / ROWS), row = i % ROWS;
-      const px = x + col * COL_W, py = curY + row * (NODE_H + VGAP);
-      positions[id] = { x: px, y: py };
-      globalMinX = Math.min(globalMinX, px);
-      globalMaxX = Math.max(globalMaxX, px + NODE_W);
-      globalMaxY = Math.max(globalMaxY, py + NODE_H);
-      allEvIds.push(id);
-    });
-
-    const claimX = x + evCols * COL_W;
-    if (chainIdx === 0) clusterClaimX = claimX;
-    positions[cid] = { x: claimX, y: curY };
-    globalMinX = Math.min(globalMinX, claimX);
-    globalMaxX = Math.max(globalMaxX, claimX + claimNodeW);
-    globalMaxY = Math.max(globalMaxY, curY + NODE_H);
+    // claim goes at (x, curY) — no evidence columns, evidence is inlined in card
+    if (chainIdx === 0) clusterClaimX = x;
+    positions[cid] = { x, y: curY };
+    globalMinX = Math.min(globalMinX, x);
+    globalMaxX = Math.max(globalMaxX, x + claimNodeW);
+    globalMaxY = Math.max(globalMaxY, curY + claimNodeH);
     allNodeIds.push(cid);
 
-    const claimRight = claimX + claimNodeW;
+    const claimRight = x + claimNodeW;
     counters.forEach((id, i) => {
       const col = Math.floor(i / ROWS), row = i % ROWS;
       const px = claimRight + HGAP + col * COL_W, py = curY + row * (NODE_H + VGAP);
@@ -843,8 +869,11 @@ function positionCluster(claimId, x, y, alreadyPlaced) {
       allCtIds.push(id);
     });
 
-    allNodeIds.push(...evidences, ...counters);
-    curY += rows * (NODE_H + VGAP) + CHILD_GAP;
+    const ctRows = Math.min(Math.max(counters.length, 1), ROWS);
+    allNodeIds.push(...counters);
+    // row height = max of claim card height vs counter column height
+    const rowH = Math.max(claimNodeH, ctRows * (NODE_H + VGAP));
+    curY += rowH + CHILD_GAP;
   });
 
   return {
@@ -1196,10 +1225,13 @@ function layoutForce() {
       const n = NODE_MAP[d.id];
       if (!n) return NODE_W/2 + 6;
       if (nodeMode === 'blueprint' && n.type === 'claim') {
-        const evs = EDGES.filter(e => e.target === d.id && e.type === 'supports').length;
         const cts = EDGES.filter(e => e.target === d.id && e.type === 'challenges').length;
-        const h = 140 + (evs + cts) * 24;
+        const h = 140 + cts * 24;
         return Math.max(BP_W, h) / 2 + 8;
+      }
+      if (n.type === 'claim') {
+        const h = effectiveNodeH(d.id);
+        return Math.max(NODE_W, h) / 2 + 8;
       }
       return NODE_W/2 + 6;
     }))
@@ -1264,69 +1296,88 @@ function layoutRadial() {
     positions[cid] = { x: cx - NODE_W/2, y: cy - NODE_H/2 };
   });
 
-  const TOTAL = claimOrder.reduce((s, cid) => {
-    return s + visibleEvs(cid).length + visibleCts(cid).length + 1;
-  }, 0);
+  const claimSet2 = new Set(allClaimIds);
 
-  claimOrder.forEach(cid => {
-    const a = claimAngles[cid];
-    const claimCx = positions[cid].x + NODE_W/2;
-    const claimCy = positions[cid].y + NODE_H/2;
-    const dirX = Math.cos(a), dirY = Math.sin(a);
-
-    const evs = visibleEvs(cid);
-    const cts = visibleCts(cid);
-    const n = evs.length + cts.length;
-    if (!n) return;
-
-    const sectorDeg = Math.max(40, (n / Math.max(TOTAL,1)) * 360 * 0.9);
-    const span = sectorDeg * Math.PI / 180;
-    const ITEMS_PER_RING = 4;
-    const allItems = [...evs, ...cts];
-    allItems.forEach((id, i) => {
-      const ring = Math.floor(i / ITEMS_PER_RING);
-      const inRing = i % ITEMS_PER_RING;
-      const ringCount = Math.min(allItems.length - ring * ITEMS_PER_RING, ITEMS_PER_RING);
-      const a2 = -span/2 + (ringCount === 1 ? 0 : (inRing / (ringCount - 1)) * span);
-      const cosA = Math.cos(a2), sinA = Math.sin(a2);
-      const r = R1 + 280 + ring * 230;
-      const px = claimCx + (dirX * cosA - dirY * sinA) * r;
-      const py = claimCy + (dirY * cosA + dirX * sinA) * r;
-      positions[id] = { x: px - NODE_W/2, y: py - NODE_H/2 };
-    });
-  });
-
-  // Conclusions outward along their first source claim's angle
-  conclusionIds.forEach((xid, xi) => {
-    const dEdge = EDGES.find(e => e.target === xid && e.type === 'derives');
-    if (dEdge && claimAngles[dEdge.source] !== undefined) {
-      const a = claimAngles[dEdge.source];
-      positions[xid] = { x: CX + Math.cos(a)*1280 - NODE_W/2, y: CY + Math.sin(a)*1280 - NODE_H/2 };
-    } else {
-      positions[xid] = { x: CX + xi * 300 - NODE_W/2, y: CY + R1 + 600 };
+  // BFS requires-chain starting from each top claim
+  function getChainR(rootId, placed) {
+    const chain = [], vis = new Set(), q = [rootId];
+    while (q.length) {
+      const cid = q.shift();
+      if (vis.has(cid) || placed.has(cid)) continue;
+      vis.add(cid); chain.push(cid);
+      EDGES.filter(e => e.source === cid && e.type === 'requires' && claimSet2.has(e.target))
+           .forEach(e => q.push(e.target));
     }
-  });
+    return chain;
+  }
 
-  // orphan nodes
-  NODES.forEach(n => {
-    if (!positions[n.id]) positions[n.id] = { x: 50, y: 50 };
-  });
+  const globalPlacedR = new Set([...questionIds2, ...conclusionIds]);
+  const clusterData = [];
 
-  canvasW = W; canvasH = H;
+  claimOrder.forEach((rootCid, i) => {
+    const angle = claimAngles[rootCid];
+    const dirX = Math.cos(angle), dirY = Math.sin(angle);
+    const perpX = -dirY, perpY = dirX;
 
-  clusters = claimOrder.map((cid, i) => {
-    const related = [cid, ...visibleEvs(cid), ...visibleCts(cid)];
+    const chain = getChainR(rootCid, globalPlacedR);
+    chain.forEach(id => globalPlacedR.add(id));
+
+    const allNodeIds = [];
+
+    chain.forEach((cid, chainIdx) => {
+      // each claim in chain goes further outward along the same radial angle
+      const r = R1 + chainIdx * 320;
+      const cx = CX + dirX * r;
+      const cy = CY + dirY * r;
+      positions[cid] = { x: cx - NODE_W/2, y: cy - NODE_H/2 };
+      allNodeIds.push(cid);
+
+      // counters perpendicular to radial direction, beside the claim
+      const cts = visibleCts(cid);
+      cts.forEach((ctId, j) => {
+        const side = j % 2 === 0 ? 1 : -1;
+        const offset = Math.ceil((j+1)/2) * (NODE_W + 20);
+        positions[ctId] = {
+          x: cx + perpX * offset * side - NODE_W/2,
+          y: cy + perpY * offset * side - NODE_H/2,
+        };
+        allNodeIds.push(ctId);
+      });
+    });
+
+    // cluster bounds
     let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
-    related.forEach(id => {
+    allNodeIds.forEach(id => {
       const p = positions[id]; if (!p) return;
       minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
       maxX = Math.max(maxX, p.x + effectiveNodeW(id)); maxY = Math.max(maxY, p.y + NODE_H);
     });
-    if (minX === Infinity) return null;
-    return { id: cid, nodeIds: related, x: minX, y: minY, maxX, maxY,
-      label: `${'①②③④⑤⑥⑦⑧⑨'[i] || (i+1)} ${NODE_MAP[cid]?.title || cid}`,
-      count: '', cls: i === 0 ? 'primary' : '' };
-  }).filter(Boolean);
+    if (minX !== Infinity) {
+      clusterData.push({ id: rootCid, nodeIds: allNodeIds,
+        x: minX, y: minY, maxX, maxY,
+        label: `${'①②③④⑤⑥⑦⑧⑨'[i] || (i+1)} ${NODE_MAP[rootCid]?.title || rootCid}`,
+        count: `${inlineEvs(rootCid).length} 证据`, cls: i === 0 ? 'primary' : '' });
+    }
+  });
+
+  // Conclusions outward along their source chain's angle
+  conclusionIds.forEach((xid, xi) => {
+    const dEdge = EDGES.find(e => e.target === xid && e.type === 'derives');
+    const srcAngle = dEdge ? claimAngles[dEdge.source] : undefined;
+    if (srcAngle !== undefined) {
+      positions[xid] = { x: CX + Math.cos(srcAngle)*1600 - NODE_W/2, y: CY + Math.sin(srcAngle)*1600 - NODE_H/2 };
+    } else {
+      positions[xid] = { x: CX + xi * 300 - NODE_W/2, y: CY + R1 + 800 };
+    }
+  });
+
+  // orphans (should not exist)
+  NODES.forEach(n => {
+    if (!positions[n.id] && isNodeRendered(n.id)) positions[n.id] = { x: CX, y: CY + R1 + 400 };
+  });
+
+  canvasW = W; canvasH = H;
+  clusters = clusterData;
 }
 
 // ════════════════════════════════════════════════════
@@ -1336,9 +1387,10 @@ function layoutTree() {
   positions = {};
   clusters = [];
   const PAD = 60;
-  const TREE_GAP = 60;
-  const ROW_GAP = 90;
-  const TREE_W = NODE_W * 2 + 30;
+  const TREE_GAP = 80;
+  const CHAIN_GAP = 30;   // vertical gap between chained claims in same tree
+  const CT_GAP = 20;      // gap between claim and its counters column
+  const numerals = '①②③④⑤⑥⑦⑧⑨';
 
   // dynamic top-level claims
   const allClaimIds = NODES.filter(n => n.type === 'claim').map(n => n.id);
@@ -1351,74 +1403,103 @@ function layoutTree() {
     EDGES.filter(e => e.type === 'requires' && allClaimIds.includes(e.source) && allClaimIds.includes(e.target))
          .map(e => e.target)
   );
-  let claimOrder = allClaimIds.filter(id => directFromQT.has(id) || !childOfClaimT.has(id));
-  if (!claimOrder.length) claimOrder = allClaimIds;
+  let topClaims = allClaimIds.filter(id => directFromQT.has(id) || !childOfClaimT.has(id));
+  if (!topClaims.length) topClaims = allClaimIds;
 
   const questionIds3 = NODES.filter(n => n.type === 'question').map(n => n.id);
   const conclusionIds3 = NODES.filter(n => n.type === 'conclusion').map(n => n.id);
-  const numerals = '①②③④⑤⑥⑦⑧⑨';
+  const claimSet = new Set(allClaimIds);
+
+  // BFS requires-chain for a root claim (same as positionCluster)
+  function getChain(rootId, placed) {
+    const chain = [], vis = new Set(), q = [rootId];
+    while (q.length) {
+      const cid = q.shift();
+      if (vis.has(cid) || placed.has(cid)) continue;
+      vis.add(cid); chain.push(cid);
+      EDGES.filter(e => e.source === cid && e.type === 'requires' && claimSet.has(e.target))
+           .forEach(e => q.push(e.target));
+    }
+    return chain;
+  }
 
   let curX = PAD;
-  let treeBoxes = [];
+  const treeBoxes = [];
+  const globalPlaced = new Set([...questionIds3, ...conclusionIds3]);
 
-  claimOrder.forEach((cid, i) => {
-    const evidences = visibleEvs(cid);
-    const counters  = visibleCts(cid);
-    const claimW = effectiveNodeW(cid);
-    const localTreeW = nodeMode === 'blueprint' ? claimW + 20 : TREE_W;
+  topClaims.forEach((rootCid, treeIdx) => {
+    const chain = getChain(rootCid, globalPlaced);
+    chain.forEach(id => globalPlaced.add(id));
 
     const treeStartX = curX;
-    const claimY = 180;
-    positions[cid] = { x: treeStartX + (localTreeW - claimW) / 2, y: claimY };
+    let curY = 180;
+    let treeMaxX = treeStartX;
+    let treeNodeIds = [];
 
-    const evCol = treeStartX;
-    evidences.forEach((id, j) => {
-      positions[id] = { x: evCol, y: claimY + NODE_H + ROW_GAP + j * (NODE_H + VGAP) };
-    });
-    const ctCol = treeStartX + NODE_W + 30;
-    counters.forEach((id, j) => {
-      positions[id] = { x: ctCol, y: claimY + NODE_H + ROW_GAP + j * (NODE_H + VGAP) };
+    chain.forEach(cid => {
+      const claimW = effectiveNodeW(cid);
+      const claimH = effectiveNodeH(cid);
+      const counters = visibleCts(cid);
+      const evInline = inlineEvs(cid);
+
+      positions[cid] = { x: treeStartX, y: curY };
+      treeNodeIds.push(cid);
+      treeMaxX = Math.max(treeMaxX, treeStartX + claimW);
+
+      // counters to the right of this claim
+      const ctX = treeStartX + claimW + CT_GAP;
+      counters.forEach((id, j) => {
+        positions[id] = { x: ctX, y: curY + j * (NODE_H + VGAP) };
+        treeNodeIds.push(id);
+        treeMaxX = Math.max(treeMaxX, ctX + NODE_W);
+      });
+
+      const rowH = Math.max(claimH, counters.length * (NODE_H + VGAP) || 0);
+      curY += rowH + CHAIN_GAP;
     });
 
-    const treeMaxY = claimY + NODE_H + ROW_GAP + Math.max(evidences.length, counters.length, 1) * (NODE_H + VGAP);
+    const treeMaxY = curY - CHAIN_GAP;
     treeBoxes.push({
-      id: cid, x: treeStartX, y: claimY,
-      maxX: treeStartX + localTreeW, maxY: treeMaxY,
-      nodeIds: [cid, ...evidences, ...counters],
-      label: `${numerals[i] || (i+1)} ${NODE_MAP[cid]?.title || cid}`,
-      count: `${evidences.length} 支撑 / ${counters.length} 反驳`,
-      cls: i === 0 ? 'primary' : '',
+      id: rootCid, x: treeStartX, y: 180,
+      maxX: treeMaxX, maxY: treeMaxY,
+      nodeIds: treeNodeIds,
+      label: `${numerals[treeIdx] || (treeIdx+1)} ${NODE_MAP[rootCid]?.title || rootCid}`,
+      count: `${inlineEvs(rootCid).length} 证据 / ${visibleCts(rootCid).length} 反驳`,
+      cls: treeIdx === 0 ? 'primary' : '',
     });
 
-    curX += localTreeW + TREE_GAP;
+    curX = treeMaxX + TREE_GAP;
   });
 
-  // questions at top center
-  const totalW = curX - TREE_GAP;
+  // questions at top
   questionIds3.forEach((qid, i) => {
     positions[qid] = { x: PAD + i * (NODE_W + 20), y: 30 };
   });
 
-  // conclusions below their source cluster
+  // conclusions below their source cluster tree
   conclusionIds3.forEach((xid, i) => {
     const sourceEdge = EDGES.find(e => e.target === xid && e.type === 'derives');
     const srcCid = sourceEdge?.source;
-    const cluster = treeBoxes.find(t => t.id === srcCid);
-    if (cluster) {
-      positions[xid] = { x: cluster.x + (TREE_W - NODE_W) / 2, y: cluster.maxY + 30 };
-      cluster.maxY = positions[xid].y + NODE_H;
+    // find which tree contains this source claim
+    const tree = treeBoxes.find(t => t.nodeIds.includes(srcCid));
+    if (tree) {
+      positions[xid] = { x: tree.x + (tree.maxX - tree.x - NODE_W) / 2, y: tree.maxY + 30 };
+      tree.maxY = positions[xid].y + NODE_H;
     } else {
-      positions[xid] = { x: PAD + i * 260, y: Math.max(...treeBoxes.map(t => t.maxY)) + 50 };
+      positions[xid] = { x: PAD + i * 260, y: Math.max(...treeBoxes.map(t => t.maxY), 400) + 50 };
     }
   });
 
-  // orphans
+  // orphans (should not exist with dynamic chain detection)
   NODES.forEach(n => {
-    if (!positions[n.id]) positions[n.id] = { x: PAD, y: 50 };
+    if (!positions[n.id] && isNodeRendered(n.id)) {
+      positions[n.id] = { x: curX, y: 180 };
+      curX += NODE_W + HGAP;
+    }
   });
 
   clusters = treeBoxes;
-  canvasW = totalW + PAD;
+  canvasW = curX + PAD;
   canvasH = Math.max(...treeBoxes.map(t => t.maxY), 400) + PAD;
 }
 
@@ -1441,6 +1522,25 @@ function renderNodes() {
     if (nodeMode === 'blueprint' && n.type === 'claim') {
       el.classList.add('blueprint');
       el.innerHTML = renderBlueprintClaim(n);
+    } else if (n.type === 'claim') {
+      const evs = inlineEvs(n.id);
+      const evHtml = evs.length ? `
+        <div class="node-evidence-list">
+          ${evs.map(ev => `
+            <div class="node-ev-item">
+              <span class="node-ev-dot"></span>
+              <div class="node-ev-text">
+                <div>${ev.title}</div>
+                <div class="node-ev-src">${ev.src}</div>
+              </div>
+            </div>`).join('')}
+        </div>` : '';
+      el.innerHTML = `
+        <div class="node-tag">${TYPE_LABEL[n.type]}</div>
+        <div class="node-title">${n.title}</div>
+        <div class="node-source">${n.src}</div>
+        ${evHtml}
+      `;
     } else {
       el.innerHTML = `
         <div class="node-tag">${TYPE_LABEL[n.type]}</div>
