@@ -822,7 +822,8 @@ let isPanning = false;
 // LAYOUT: Claim cluster (with level-2 sub-zones)
 // ════════════════════════════════════════════════════
 function positionCluster(claimId, x, y, alreadyPlaced) {
-  const CHILD_GAP = 46;  // vertical gap between claim rows within cluster
+  const CT_GAP = 10;    // gap between claim bottom and its counters
+  const CHAIN_GAP = 30; // horizontal gap between chained claims
   const allNodeIds = [], allEvIds = [], allCtIds = [];
   let globalMaxX = x, globalMinX = x, globalMaxY = y;
   const _placed = alreadyPlaced || new Set();
@@ -841,39 +842,31 @@ function positionCluster(claimId, x, y, alreadyPlaced) {
          .forEach(e => queue.push(e.target));
   }
 
-  let curY = y;
-  let clusterClaimX = null;
+  // lay chain HORIZONTALLY: each claim to the right of previous
+  let curX = x;
 
   claimChain.forEach((cid, chainIdx) => {
-    const counters   = visibleCts(cid);
-    const ROWS = 4;
-    const ctCols = counters.length === 0 ? 0 : Math.ceil(counters.length / ROWS);
+    const counters  = visibleCts(cid);
     const claimNodeW = effectiveNodeW(cid);
     const claimNodeH = effectiveNodeH(cid);
 
-    // claim goes at (x, curY) — no evidence columns, evidence is inlined in card
-    if (chainIdx === 0) clusterClaimX = x;
-    positions[cid] = { x, y: curY };
-    globalMinX = Math.min(globalMinX, x);
-    globalMaxX = Math.max(globalMaxX, x + claimNodeW);
-    globalMaxY = Math.max(globalMaxY, curY + claimNodeH);
+    positions[cid] = { x: curX, y };
+    globalMinX = Math.min(globalMinX, curX);
+    globalMaxX = Math.max(globalMaxX, curX + claimNodeW);
+    globalMaxY = Math.max(globalMaxY, y + claimNodeH);
     allNodeIds.push(cid);
 
-    const claimRight = x + claimNodeW;
+    // counters stacked below this claim
     counters.forEach((id, i) => {
-      const col = Math.floor(i / ROWS), row = i % ROWS;
-      const px = claimRight + HGAP + col * COL_W, py = curY + row * (NODE_H + VGAP);
-      positions[id] = { x: px, y: py };
-      globalMaxX = Math.max(globalMaxX, px + NODE_W);
+      const py = y + claimNodeH + CT_GAP + i * (NODE_H + VGAP);
+      positions[id] = { x: curX, y: py };
+      globalMaxX = Math.max(globalMaxX, curX + NODE_W);
       globalMaxY = Math.max(globalMaxY, py + NODE_H);
       allCtIds.push(id);
     });
 
-    const ctRows = Math.min(Math.max(counters.length, 1), ROWS);
     allNodeIds.push(...counters);
-    // row height = max of claim card height vs counter column height
-    const rowH = Math.max(claimNodeH, ctRows * (NODE_H + VGAP));
-    curY += rowH + CHILD_GAP;
+    curX += claimNodeW + CHAIN_GAP;
   });
 
   return {
@@ -1436,26 +1429,27 @@ function layoutTree() {
     let treeMaxX = treeStartX;
     let treeNodeIds = [];
 
+    let chainX = treeStartX;
     chain.forEach(cid => {
       const claimW = effectiveNodeW(cid);
       const claimH = effectiveNodeH(cid);
       const counters = visibleCts(cid);
-      const evInline = inlineEvs(cid);
 
-      positions[cid] = { x: treeStartX, y: curY };
+      positions[cid] = { x: chainX, y: 180 };
       treeNodeIds.push(cid);
-      treeMaxX = Math.max(treeMaxX, treeStartX + claimW);
+      treeMaxX = Math.max(treeMaxX, chainX + claimW);
 
-      // counters to the right of this claim
-      const ctX = treeStartX + claimW + CT_GAP;
+      // counters stacked below this claim
       counters.forEach((id, j) => {
-        positions[id] = { x: ctX, y: curY + j * (NODE_H + VGAP) };
+        const py = 180 + claimH + CT_GAP + j * (NODE_H + VGAP);
+        positions[id] = { x: chainX, y: py };
         treeNodeIds.push(id);
-        treeMaxX = Math.max(treeMaxX, ctX + NODE_W);
+        treeMaxX = Math.max(treeMaxX, chainX + NODE_W);
+        curY = Math.max(curY, py + NODE_H);
       });
 
-      const rowH = Math.max(claimH, counters.length * (NODE_H + VGAP) || 0);
-      curY += rowH + CHAIN_GAP;
+      curY = Math.max(curY, 180 + claimH);
+      chainX += claimW + CHAIN_GAP;
     });
 
     const treeMaxY = curY - CHAIN_GAP;
