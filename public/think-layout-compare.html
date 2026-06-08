@@ -1063,7 +1063,20 @@ function layoutForce() {
   const ROW_H = 95;       // > NODE_H (70) + 25 gap
   const CLUSTER_GAP = 60;
   const TOP_PAD = 100;
-  const claimOrder = ['c1', 'c2', 'c4', 'c5', 'c3'];
+
+  // dynamic top-level claims (same logic as layoutCluster)
+  const _allClaimIds = NODES.filter(n => n.type === 'claim').map(n => n.id);
+  const _qIds = new Set(NODES.filter(n => n.type === 'question').map(n => n.id));
+  const _directFromQ = new Set(
+    EDGES.filter(e => e.type === 'requires' && _qIds.has(e.source) && _allClaimIds.includes(e.target))
+         .map(e => e.target)
+  );
+  const _childOfClaim = new Set(
+    EDGES.filter(e => e.type === 'requires' && _allClaimIds.includes(e.source) && _allClaimIds.includes(e.target))
+         .map(e => e.target)
+  );
+  let claimOrder = _allClaimIds.filter(id => _directFromQ.has(id) || !_childOfClaim.has(id));
+  if (!claimOrder.length) claimOrder = _allClaimIds;
 
   // Compute per-claim ev/ct column counts (respect mode)
   const claimMeta = {};
@@ -1129,18 +1142,19 @@ function layoutForce() {
     });
   });
 
-  // q1 on top center
-  targets['q1'] = { x: totalW / 2, y: 40 };
-  // Conclusions below their source claim
-  ['x1','x2'].forEach(xid => {
+  // questions at top center
+  const _qList = NODES.filter(n => n.type === 'question').map(n => n.id);
+  _qList.forEach((qid, i) => {
+    targets[qid] = { x: totalW / 2 + (i - (_qList.length-1)/2) * (NODE_W + 20), y: 40 };
+  });
+  // conclusions below their source claim
+  const _xList = NODES.filter(n => n.type === 'conclusion').map(n => n.id);
+  _xList.forEach((xid, i) => {
     const dEdge = EDGES.find(e => e.target === xid && e.type === 'derives');
     if (dEdge && claimAnchors[dEdge.source]) {
-      targets[xid] = {
-        x: claimAnchors[dEdge.source].x,
-        y: canvasH - 80,
-      };
+      targets[xid] = { x: claimAnchors[dEdge.source].x, y: canvasH - 80 };
     } else {
-      targets[xid] = { x: 200, y: canvasH - 80 };
+      targets[xid] = { x: 200 + i * 280, y: canvasH - 80 };
     }
   });
 
@@ -1155,9 +1169,9 @@ function layoutForce() {
       y: a.y - (ROWS * ROW_H) / 2,
       maxX: a.x + (m.ctCols * COL_W + NODE_W / 2),
       maxY: a.y + (ROWS * ROW_H) / 2,
-      label: `${'①②③④⑤'[i]} ${NODE_MAP[cid].title}`,
+      label: `${'①②③④⑤⑥⑦⑧⑨'[i] || (i+1)} ${NODE_MAP[cid]?.title || cid}`,
       count: `${m.evs.length} 支撑 / ${m.cts.length} 反驳`,
-      cls: cid === 'c1' ? 'primary' : (cid === 'c3' ? 'refuted' : ''),
+      cls: i === 0 ? 'primary' : '',
     };
   });
 
