@@ -1,0 +1,1897 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>论证图布局对比 · v2 · 画布 pan + 分区 force + minimap</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { width:100%; height:100%; overflow:hidden; }
+
+:root {
+  --bg-base:#ffffff;   --bg-soft:#f7f6f3;   --bg-card:#ffffff;
+  --border:#e0ddd6;    --border-strong:#c8c3b8;
+  --text-1:#2d2a26;    --text-2:#696565;    --text-3:#9a958e;
+
+  --q-acc:#5e34a0;     --q-bg:#f1eaf7;      --q-bd:#d9c5ec;
+  --c-acc:#1e8268;     --c-bg:#e6f2ec;      --c-bd:#bedfd1;
+  --e-acc:#2563a3;     --e-bg:#e6effa;      --e-bd:#c2d6ec;
+  --co-acc:#bb503a;    --co-bg:#fbe9e0;     --co-bd:#f0c8b5;
+  --cl-acc:#1a6256;    --cl-bg:#dceae3;     --cl-bd:#b4d2c4;
+
+  --edge-supports:#4a9a90;
+  --edge-challenges:#c75a5a;
+  --edge-derives:#8060c8;
+  --edge-requires:#b8a8c8;
+}
+
+body {
+  font-family: 'Inter', -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: var(--bg-base);
+  color: var(--text-1);
+  font-size: 13px;
+  display: flex; flex-direction: column;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.modal-body textarea, input, [contenteditable] {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ── Header ─────────────────────────────── */
+header {
+  padding: 10px 16px; border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; gap: 10px;
+  flex-shrink: 0; z-index: 100; background: #fff;
+  flex-wrap: nowrap; overflow: hidden; min-height: 52px;
+}
+header h1 { font-size: 13px; font-weight: 700; white-space: nowrap; flex-shrink: 0; }
+header h1 small { font-weight: 500; font-size: 11px; color: var(--text-3); margin-left: 8px; }
+.tabs { display: flex; background: var(--bg-soft); border-radius: 7px; padding: 3px; }
+.tab {
+  padding: 6px 12px; font-size: 11.5px; font-weight: 600;
+  color: var(--text-3); border-radius: 5px; cursor: pointer;
+  border: none; background: none; font-family: inherit;
+  transition: all .15s; white-space: nowrap;
+}
+.tab:hover { color: var(--text-2); }
+.tab.active { background: #fff; color: var(--text-1); box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.spacer { flex: 1; }
+.btn {
+  padding: 7px 12px; background: #fff; border: 1px solid var(--border);
+  border-radius: 7px; font-size: 11.5px; font-weight: 600;
+  color: var(--text-2); cursor: pointer; transition: all .15s;
+  font-family: inherit; display: inline-flex; align-items: center; gap: 5px;
+}
+.btn:hover { border-color: var(--border-strong); background: var(--bg-soft); color: var(--text-1); }
+.btn.primary {
+  background: #1a1a1a; color: #fff; border-color: #1a1a1a;
+}
+.btn.primary:hover { background: #2a2a2a; }
+
+/* ── Stage ──────────────────────────────── */
+main {
+  flex: 1; position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle, #ececec 1px, transparent 1px);
+  background-size: 24px 24px;
+  cursor: grab;
+}
+main.panning { cursor: grabbing; }
+
+#canvas-inner {
+  position: absolute; top: 0; left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+#svg-layer {
+  position: absolute; top: 0; left: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+#node-layer { position: absolute; top: 0; left: 0; }
+
+/* ── Node ───────────────────────────────── */
+.node {
+  position: absolute;
+  width: 190px;
+  background: var(--bg-card);
+  border-radius: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--node-bd, var(--border));
+  cursor: grab;
+  user-select: none;
+  transition: box-shadow .15s, border-color .15s, opacity .25s;
+  z-index: 2;
+}
+.node:hover {
+  box-shadow: 0 4px 14px rgba(0,0,0,.07);
+  border-color: var(--node-acc, var(--text-1));
+  z-index: 5;
+}
+.node.dragging { cursor: grabbing; box-shadow: 0 6px 20px rgba(0,0,0,.12); z-index: 10; }
+.node.dimmed { opacity: .45; }
+
+.node-tag {
+  display: inline-flex; align-items: center;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.04em;
+  color: var(--node-acc); margin-bottom: 4px;
+}
+.node-tag::before {
+  content:''; display:inline-block;
+  width:7px; height:7px; background: var(--node-acc);
+  margin-right: 5px; border-radius: 1px;
+}
+.node-title {
+  font-size: 12.5px; font-weight: 600;
+  color: var(--text-1); line-height: 1.35;
+  margin-bottom: 3px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.node-source { font-size: 10px; color: var(--text-3); }
+
+.node.t-question   { --node-acc: var(--q-acc);  --node-bd: var(--q-bd);  background: var(--q-bg); }
+.node.t-claim      { --node-acc: var(--c-acc);  --node-bd: var(--c-bd);  background: var(--c-bg); }
+.node.t-evidence   { --node-acc: var(--e-acc);  --node-bd: var(--e-bd);  background: var(--e-bg); }
+.node.t-counter    { --node-acc: var(--co-acc); --node-bd: var(--co-bd); background: var(--co-bg); }
+.node.t-conclusion { --node-acc: var(--cl-acc); --node-bd: var(--cl-bd); background: var(--cl-bg); }
+
+/* ── UE Blueprint-style claim node ── */
+.node.t-claim.blueprint {
+  width: 290px;
+  height: auto !important;
+  padding: 0;
+  background: #fff;
+  border: 1.5px solid var(--c-bd);
+  overflow: hidden;
+}
+.blueprint .bp-header {
+  background: linear-gradient(180deg, var(--c-bg) 0%, #f0f7f3 100%);
+  padding: 9px 12px 8px;
+  border-bottom: 1px solid var(--c-bd);
+}
+.blueprint .bp-header .node-tag {
+  color: var(--c-acc); margin-bottom: 3px;
+}
+.blueprint .bp-header .bp-title {
+  font-size: 13px; font-weight: 700;
+  color: var(--text-1); line-height: 1.3;
+  margin-bottom: 2px;
+}
+.blueprint .bp-header .bp-meta {
+  font-size: 10px; color: var(--text-3);
+}
+.blueprint .bp-section {
+  padding: 5px 0 7px;
+}
+.blueprint .bp-section + .bp-section {
+  border-top: 1px solid #f3eee5;
+}
+.blueprint .bp-section-label {
+  font-size: 9px; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  padding: 3px 12px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.blueprint .bp-section.ev .bp-section-label { color: var(--e-acc); }
+.blueprint .bp-section.ct .bp-section-label { color: var(--co-acc); }
+.blueprint .bp-section-count {
+  font-size: 9px; font-weight: 600;
+  color: var(--text-3);
+}
+.blueprint .bp-pin {
+  display: flex; align-items: flex-start; gap: 7px;
+  padding: 4px 12px;
+  font-size: 11px; line-height: 1.35;
+  color: var(--text-1);
+  cursor: pointer;
+  position: relative;
+  transition: background .12s;
+}
+.blueprint .bp-pin:hover { background: var(--bg-soft); }
+.blueprint .bp-pin .pin-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0; margin-top: 4px;
+  position: relative;
+}
+.blueprint .bp-pin .pin-dot::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  opacity: 0.35;
+}
+.blueprint .bp-section.ev .pin-dot { background: var(--e-acc); color: var(--e-acc); }
+.blueprint .bp-section.ct .pin-dot { background: var(--co-acc); color: var(--co-acc); }
+.blueprint .bp-pin .pin-text {
+  flex: 1;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.blueprint .bp-pin .pin-src {
+  font-size: 9px; color: var(--text-3);
+  margin-top: 1px;
+}
+.blueprint .bp-footer {
+  padding: 6px 12px;
+  background: #f7f2ea;
+  border-top: 1px solid var(--border);
+  font-size: 10px; color: var(--text-3);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.blueprint .bp-footer .out-pin {
+  display: inline-flex; align-items: center; gap: 5px;
+  color: var(--cl-acc); font-weight: 700;
+}
+.blueprint .bp-footer .out-pin::after {
+  content: '';
+  width: 10px; height: 10px;
+  background: var(--cl-acc); border-radius: 50%;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1.5px var(--cl-acc);
+}
+
+/* ── Cluster background (level 1) ───────── */
+.cluster-bg {
+  position: absolute;
+  border-radius: 16px;
+  background: rgba(247, 246, 243, 0.35);
+  border: 1.5px dashed #c8c3b8;
+  z-index: 0;
+  pointer-events: none;
+}
+.cluster-bg .cluster-label {
+  position: absolute;
+  top: -14px; left: 22px;
+  font-size: 14px; font-weight: 700;
+  color: var(--text-1);
+  background: #fff;
+  padding: 3px 14px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-strong);
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+.cluster-bg .cluster-meta {
+  position: absolute;
+  top: -14px; right: 22px;
+  font-size: 11px; font-weight: 600;
+  color: var(--text-3);
+  background: #fff;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  letter-spacing: 0.02em;
+}
+.cluster-bg.refuted { border-color: var(--co-bd); background: rgba(251, 233, 224, 0.25); }
+.cluster-bg.refuted .cluster-label { color: var(--co-acc); border-color: var(--co-bd); }
+.cluster-bg.primary { border-color: var(--c-bd); background: rgba(230, 242, 236, 0.3); border-width: 2px; }
+.cluster-bg.primary .cluster-label { color: var(--c-acc); border-color: var(--c-bd); }
+
+/* ── Sub-cluster (level 2) ──────────────── */
+.sub-cluster-bg {
+  position: absolute;
+  border-radius: 10px;
+  background: var(--sub-bg, rgba(230, 239, 250, 0.35));
+  border: 1px dashed var(--sub-bd, #c2d6ec);
+  z-index: 1;
+  pointer-events: none;
+}
+.sub-cluster-bg .sub-label {
+  position: absolute;
+  top: 6px; left: 10px;
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--sub-c, #2563a3);
+  background: #fff;
+  padding: 1px 7px;
+  border-radius: 3px;
+  border: 1px solid var(--sub-bd, #c2d6ec);
+}
+.sub-cluster-bg.evidence-zone { --sub-bg: rgba(230, 239, 250, 0.4); --sub-bd: #c2d6ec; --sub-c: #2563a3; }
+.sub-cluster-bg.counter-zone  { --sub-bg: rgba(251, 233, 224, 0.4); --sub-bd: #f0c8b5; --sub-c: #bb503a; }
+
+/* ── Edges ──────────────────────────────── */
+.edge-path {
+  fill: none;
+  stroke-width: 1.4;
+  stroke-dasharray: 5,4;
+  animation: flow 8s linear infinite;
+  pointer-events: none;
+}
+@keyframes flow { to { stroke-dashoffset: -180; } }
+.edge-supports   { stroke: var(--edge-supports); }
+.edge-challenges { stroke: var(--edge-challenges); }
+.edge-derives    { stroke: var(--edge-derives); stroke-width: 1.8; }
+.edge-requires   { stroke: var(--edge-requires); stroke-dasharray: 2,3; }
+
+/* ── Floating UI ────────────────────────── */
+.caption {
+  position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+  background: #fff; border: 1px solid var(--border);
+  border-radius: 20px; padding: 6px 16px;
+  font-size: 11px; color: var(--text-2); z-index: 50;
+  box-shadow: 0 2px 10px rgba(0,0,0,.04);
+}
+.caption strong { color: var(--text-1); font-weight: 700; }
+
+.legend {
+  position: fixed; bottom: 60px; left: 18px;
+  background: #fff; border: 1px solid var(--border);
+  border-radius: 8px; padding: 9px 12px;
+  font-size: 11px; z-index: 50;
+  box-shadow: 0 4px 18px rgba(0,0,0,.04);
+}
+.legend-title {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.1em;
+  color: var(--text-3); margin-bottom: 5px;
+}
+.legend-row { display: flex; align-items: center; gap: 7px; padding: 2px 0; color: var(--text-2); font-size: 10.5px; }
+.legend-row .ld { width: 14px; height: 2px; border-radius: 1px; }
+.legend-row .ld.dashed {
+  background: repeating-linear-gradient(to right, var(--c) 0 4px, transparent 4px 7px);
+}
+
+/* ── Zoom controls ──────────────────────── */
+.zoom-bar {
+  position: fixed; bottom: 60px; right: 220px;
+  background: #fff; border: 1px solid var(--border);
+  border-radius: 7px; padding: 3px;
+  display: flex; gap: 1px; z-index: 50;
+  box-shadow: 0 4px 18px rgba(0,0,0,.04);
+}
+.zoom-btn {
+  width: 28px; height: 28px;
+  border-radius: 5px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 600; color: var(--text-2);
+  border: none; background: none; cursor: pointer;
+  transition: all .12s;
+}
+.zoom-btn:hover { background: var(--bg-soft); color: var(--text-1); }
+.zoom-info {
+  padding: 0 10px; display: flex; align-items: center;
+  font-size: 10.5px; font-weight: 600; color: var(--text-3);
+  border-left: 1px solid var(--border); border-right: 1px solid var(--border);
+  min-width: 50px; justify-content: center;
+}
+
+/* ── Minimap ────────────────────────────── */
+#minimap {
+  position: fixed; bottom: 60px; right: 18px;
+  width: 190px; height: 130px;
+  background: #fff; border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden; z-index: 50;
+  box-shadow: 0 4px 18px rgba(0,0,0,.04);
+  cursor: pointer;
+}
+#minimap-svg { width: 100%; height: 100%; display: block; }
+.mini-cluster {
+  fill: rgba(247, 246, 243, 0.5);
+  stroke: #c8c3b8;
+  stroke-width: 1;
+  stroke-dasharray: 3,2;
+}
+.mini-cluster.primary { fill: rgba(230, 242, 236, 0.6); stroke: var(--c-bd); }
+.mini-cluster.refuted { fill: rgba(251, 233, 224, 0.5); stroke: var(--co-bd); }
+.mini-cluster-label {
+  font-size: 7.5px; font-weight: 700;
+  fill: var(--text-2);
+  pointer-events: none;
+}
+.mini-cluster-label.primary { fill: var(--c-acc); }
+.mini-cluster-label.refuted { fill: var(--co-acc); }
+.mini-node-dot { stroke: none; }
+.mini-viewport {
+  fill: rgba(245, 158, 11, 0.1);
+  stroke: #f59e0b;
+  stroke-width: 1.2;
+  pointer-events: none;
+}
+.minimap-title {
+  position: absolute; top: 4px; left: 6px;
+  font-size: 8.5px; font-weight: 700; letter-spacing: 0.08em;
+  color: var(--text-3); pointer-events: none;
+  background: rgba(255,255,255,0.8); padding: 1px 4px; border-radius: 3px;
+}
+
+/* ── Prompt modal ───────────────────────── */
+.modal-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(20, 15, 10, 0);
+  z-index: 200; pointer-events: none;
+  transition: background .25s;
+  display: flex; align-items: center; justify-content: center;
+}
+.modal-backdrop.open { background: rgba(20, 15, 10, .4); pointer-events: all; }
+.modal {
+  width: 680px; max-height: 80vh;
+  background: #fff; border-radius: 14px;
+  box-shadow: 0 12px 48px rgba(0,0,0,.25);
+  display: flex; flex-direction: column;
+  overflow: hidden;
+  transform: scale(.96); opacity: 0;
+  transition: all .22s cubic-bezier(.4, 0, .2, 1);
+}
+.modal-backdrop.open .modal { transform: scale(1); opacity: 1; }
+.modal-header {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-title { font-size: 15px; font-weight: 700; color: var(--text-1); }
+.modal-close {
+  width: 28px; height: 28px; border-radius: 6px;
+  background: var(--bg-soft); color: var(--text-3);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; border: none; font-size: 14px;
+}
+.modal-close:hover { background: var(--border); color: var(--text-1); }
+.modal-body {
+  padding: 0;
+  overflow-y: auto;
+  flex: 1;
+}
+.modal-body textarea {
+  width: 100%; border: none;
+  padding: 18px 22px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11.5px; line-height: 1.65;
+  color: var(--text-1);
+  background: #fdfcfa;
+  resize: none;
+  outline: none;
+  min-height: 400px;
+}
+.modal-footer {
+  padding: 12px 22px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+  background: var(--bg-soft);
+}
+.modal-footer .hint-text { font-size: 11px; color: var(--text-3); }
+.modal-footer .copy-msg {
+  font-size: 11px; color: #2e7d32; font-weight: 600;
+  opacity: 0; transition: opacity .2s;
+}
+.modal-footer .copy-msg.show { opacity: 1; }
+
+footer {
+  border-top: 1px solid var(--border);
+  padding: 10px 24px; background: var(--bg-soft);
+  display: flex; align-items: center; gap: 14px;
+  font-size: 12px; flex-shrink: 0;
+}
+footer .q { color: var(--text-2); }
+footer .q strong { color: var(--text-1); }
+footer .meter { margin-left: auto; font-size: 10px; color: var(--text-3); display: flex; gap: 14px; }
+footer .meter b { color: var(--text-1); font-weight: 700; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>论证图布局压力测试 <small>v2 · 38 节点 · 画布可拖动 + 分区 force + 鸟瞰图</small></h1>
+  <div class="tabs">
+    <button class="tab active" data-layout="cluster">① Cluster 横分区</button>
+    <button class="tab" data-layout="force">② Force 物理分区</button>
+    <button class="tab" data-layout="radial">③ Radial 辐射</button>
+    <button class="tab" data-layout="tree">④ Tree 子树并排</button>
+  </div>
+  <div class="tabs" style="margin-left:12px">
+    <button class="tab mode-tab active" data-mode="detail">详细</button>
+    <button class="tab mode-tab" data-mode="top">一级</button>
+    <button class="tab mode-tab" data-mode="blueprint">蓝图引脚</button>
+  </div>
+  <div class="spacer"></div>
+  <button class="btn" id="btn-fit">⌖ 全览</button>
+  <button class="btn primary" id="btn-prompt">📋 复制节点提取 Prompt</button>
+</header>
+
+<main id="stage">
+  <div id="canvas-inner">
+    <svg id="svg-layer">
+      <defs>
+        <marker id="arr-supports" viewBox="0 -4 8 8" refX="6" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,-4L8,0L0,4" fill="#4a9a90" opacity=".85"/>
+        </marker>
+        <marker id="arr-challenges" viewBox="0 -4 8 8" refX="6" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,-4L8,0L0,4" fill="#c75a5a" opacity=".85"/>
+        </marker>
+        <marker id="arr-derives" viewBox="0 -4 8 8" refX="6" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,-4L8,0L0,4" fill="#8060c8" opacity=".85"/>
+        </marker>
+        <marker id="arr-requires" viewBox="0 -4 8 8" refX="6" refY="0" markerWidth="6" markerHeight="6" orient="auto">
+          <path d="M0,-4L8,0L0,4" fill="#b8a8c8" opacity=".85"/>
+        </marker>
+      </defs>
+    </svg>
+    <div id="node-layer"></div>
+  </div>
+</main>
+
+<div class="caption" id="caption">
+  <strong>Cluster 分区</strong> · 一级 = 5 主张集群，二级 = 集群内 evidence / counter 子区
+</div>
+
+<div class="legend">
+  <div class="legend-title">关系类型</div>
+  <div class="legend-row"><span class="ld dashed" style="--c:var(--edge-supports)"></span>支持</div>
+  <div class="legend-row"><span class="ld dashed" style="--c:var(--edge-challenges)"></span>挑战</div>
+  <div class="legend-row"><span class="ld dashed" style="--c:var(--edge-derives)"></span>推出</div>
+  <div class="legend-row"><span class="ld dashed" style="--c:var(--edge-requires)"></span>依赖</div>
+</div>
+
+<div class="zoom-bar">
+  <button class="zoom-btn" id="z-out">－</button>
+  <div class="zoom-info" id="z-pct">100%</div>
+  <button class="zoom-btn" id="z-in">＋</button>
+</div>
+
+<div id="minimap">
+  <span class="minimap-title">鸟瞰图</span>
+  <svg id="minimap-svg" viewBox="0 0 190 130" preserveAspectRatio="xMidYMid meet"></svg>
+</div>
+
+<div class="modal-backdrop" id="prompt-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">节点提取 Prompt（给 codex 用 GPT-5.4 mini 压缩你的对话）</div>
+      <button class="modal-close" id="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <textarea id="prompt-textarea" readonly></textarea>
+    </div>
+    <div class="modal-footer">
+      <span class="hint-text">把这段复制给 codex，把你 Claude Code 对话填到 `&lt;&lt;&lt; 对话开始 &gt;&gt;&gt;` 之间</span>
+      <div style="display:flex;gap:10px;align-items:center">
+        <span class="copy-msg" id="copy-msg">已复制 ✓</span>
+        <button class="btn primary" id="btn-copy">复制到剪贴板</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span class="q">
+    <strong>评价 ·</strong> 哪个布局在 38 节点压力下让你<strong>一眼分清</strong>：① 哪主张支撑最多？② 哪被反驳压垮？③ 主张间互相关系？
+  </span>
+  <span class="meter">
+    <span>节点 <b id="m-nodes">38</b></span>
+    <span>边 <b id="m-edges">34</b></span>
+    <span>主张 <b>5</b></span>
+  </span>
+</footer>
+
+<script src="./d3.min.js"></script>
+<script>
+// ════════════════════════════════════════════════════
+// PROMPT (read from extract-prompt.md offline; inline here)
+// ════════════════════════════════════════════════════
+const EXTRACT_PROMPT = `[角色]
+你是论证结构提取专家。
+
+[任务]
+读取一个 Claude Code 会话 jsonl 文件，提取完整论证结构图，输出 JSON。
+
+[输入文件位置]
+Claude Code 会话文件保存在 Windows 路径：
+C:\\Users\\lbn79\\.claude\\projects\\C--Users-lbn79\\<session-id>.jsonl
+
+每行是一条消息（user / assistant / tool_use / tool_result），从中只取 user message 的 content 和 assistant message 的 text content 部分（忽略 tool_use 和 tool_result）。
+
+请用 fs 读取该文件全文，按行 JSON.parse，过滤出对话文本，再做提取。
+
+[输出格式]
+严格 JSON。不要解释、不要 markdown 围栏，只输出 JSON 对象。把结果写入同目录下的 <session-id>.argument.json 文件。
+
+[节点分类 type]
+- question:   用户提出的根问题或追问
+- claim:      任何方提出的"立场 / 方案 / 主张"（"先学后端"是 claim）
+- evidence:   支持某个 claim 的论据、数据、事实、自有经验
+- counter:    挑战 / 反驳 / 质疑 / 自查推翻某个 claim
+- conclusion: 双方明确确认的最终结论
+
+[边类型 type]
+- supports:    evidence → claim
+- challenges:  counter → claim
+- derives:     claim → conclusion
+- requires:    问题 → claim（候选方案）或 claim → 前提 claim
+
+[ID 规则]
+q1, q2…/c1, c2…/e1, e2…/ct1, ct2…/x1, x2…  全局唯一
+
+[节点 schema]
+{
+  "id": "c1",
+  "type": "claim",
+  "title": "10-25 字摘要，必须短",
+  "summary": "30-80 字一句话扩展",
+  "source": { "turn": 2, "who": "用户"|"AI", "quote": "对话原文 30 字内直引" },
+  "status": "confirmed"|"draft"|"refuted"|null,
+  "parentClaim": "c1"|null
+}
+
+[边 schema]
+{ "source": "e1", "target": "c1", "type": "supports", "weight": 0.7 }
+
+[提取规则]
+1. 越多越好，每条 evidence/counter 都单独成节点
+2. 同一信息只创建一次节点，复用 id
+3. 用户原话里的关键词（§N 章节、技能名、地名、数字）保留在 title
+4. claim 之间关系（对立/互斥/依赖/同选项池）也建边
+5. status 表达"已确认/已推翻/草稿"
+6. AI 自查反驳（自己反对自己）也算 counter
+7. quote 必须精确截取对话原文（30 字内）
+8. AI 自承认"我之前误读了…"也是 claim 或 counter
+9. 隐含前提也提取（"催就废" → 一个隐含 evidence）
+10. "反驳的反驳" 建 counter→counter 的 challenges 边
+
+[节点数目标]
+5000 字以上对话期望 ≥ 30 节点 / ≥ 25 边
+
+[输出 JSON 形式]
+{
+  "topic": "对话主题，10 字内",
+  "sourceFile": "<原 jsonl 文件名>",
+  "extractedAt": "<ISO 时间戳>",
+  "nodes": [ ... ],
+  "edges": [ ... ]
+}
+
+[操作流程]
+1. 让我告诉你具体的 session jsonl 文件路径
+2. 你读取文件，过滤出 user/assistant 文本
+3. 按上述规则提取节点和边
+4. 写入 <同名>.argument.json 到同目录
+5. 报告：提取了多少节点、多少边、写到哪里`;
+
+// ════════════════════════════════════════════════════
+// REAL DATA — 职业争辩 34 nodes / 32 edges
+// source: 7dce349f-1b91-4f3a-b64b-a88b6cb279fd.jsonl
+// ════════════════════════════════════════════════════
+const NODES = [
+  { id:'q1',  type:'question',   title:'第61轮怎么打',         summary:'用户继续推进职业规划辩论，要求直接辩论而不是归档。',                                    src:'第 8 轮 · 用户' },
+  { id:'q2',  type:'question',   title:'继续第67轮',           summary:'用户要求继续职业规划争辩，不要新图，只和 Codex 辩论。',                                  src:'第 23 轮 · 用户' },
+
+  { id:'c1',  type:'claim',      title:'C1小时账',             summary:'C1 并行必须明确每周小时数，否则"低强度并行"只是预算幻觉。',                              src:'第 5 轮 · AI · 已确认' },
+  { id:'c2',  type:'claim',      title:'B2失败→C1提速',        summary:'B2 失败后可以把时间从 C1 低配切到高配，但必须先定义触发机制。',                          src:'第 9 轮 · AI · 已确认' },
+  { id:'c3',  type:'claim',      title:'失败协议预签',          summary:'C1 提速不能临时拍板，必须在 B2 开始前写入失败协议。',                                    src:'第 10 轮 · AI · 已确认' },
+  { id:'c4',  type:'claim',      title:'30-50% 资产判断',      summary:'C1 资产达到 30-50% 才算进入可切换的候选区，但百分比定义未完成。',                        src:'第 12 轮 · AI · 已确认' },
+  { id:'c5',  type:'claim',      title:'B2存量先探查',          summary:'B2 验证不能直接投递，先要探查符合条件的岗位存量。',                                      src:'第 19 轮 · 用户 · 已确认' },
+  { id:'c6',  type:'claim',      title:'行为指标混合',          summary:'查看率、沟通率、面试率混合了多种信号，不能直接映射成路线硬墙。',                          src:'第 20 轮 · AI · 已确认' },
+  { id:'c7',  type:'claim',      title:'4周硬结案',             summary:'B2 验证要在 4 周末结案，不能无限拖延。',                                                src:'第 25 轮 · 用户 · 已确认' },
+  { id:'c8',  type:'claim',      title:'结案矩阵三态',          summary:'4 周末只能判通过、失败、灰区，不能靠现场情绪拍板。',                                      src:'第 27 轮 · 用户 · 已确认' },
+  { id:'c9',  type:'claim',      title:'规则要预提交',          summary:'判定规则必须在验证开始前写死、锁定并留痕，不能第4周临时改。',                            src:'第 29 轮 · 用户 · 已确认' },
+  { id:'c10', type:'claim',      title:'证据采集外化',          summary:'证据包要从采集时刻开始外化，而不是第4周才整理。',                                        src:'第 33 轮 · 用户 · 已确认' },
+  { id:'c11', type:'claim',      title:'裁判池前锁定',          summary:'外部裁判的名单和判定 checklist 也要在 B2 开始前锁定。',                                  src:'第 35 轮 · 用户 · 已确认' },
+  { id:'c12', type:'claim',      title:'状态定义铁律',          summary:'任何状态名都必须写清进入条件、任务清单、预算、期限和退出条件。',                          src:'第 118 轮 · AI · 已确认' },
+  { id:'c13', type:'claim',      title:'质量门+上限',           summary:'补上第三方可判定门槛和状态数量上限，避免状态爆炸。',                                      src:'第 120 轮 · AI · 已确认' },
+  { id:'c14', type:'claim',      title:'A2/C1影子账',          summary:'A2/C1 状态不能等 B2 失败后再判断，Week 0 就要建影子状态账。',                            src:'第 108 轮 · AI · 已确认' },
+  { id:'c15', type:'claim',      title:'Week0总预算',           summary:'Week 0 需要硬预算上限，超过就删任务，不允许延期。',                                      src:'第 110 轮 · AI · 已确认' },
+  { id:'c16', type:'claim',      title:'现金流轻档',            summary:'现金流轻档和硬档要分开，且轻档必须定义有效期和升级条件。',                                src:'第 111 轮 · AI · 已确认' },
+  { id:'c17', type:'claim',      title:'A2窗口保留',            summary:'A2 窗口保留和 A2 快速门要分离，窗口只保留到 Week1 早期。',                              src:'第 114 轮 · AI · 已确认' },
+  { id:'c18', type:'claim',      title:'应急期冻结',            summary:'应急期被定义为职业验证冻结态，不是第三条长期路线。',                                      src:'第 118 轮 · AI · 已确认' },
+  { id:'c19', type:'claim',      title:'上限和退出都要写',      summary:'每个状态名都必须写清进入、任务、预算、持续时间和进退条件。',                              src:'第 118 轮 · AI · 已确认' },
+
+  { id:'e1',  type:'evidence',   title:'每周6小时',             summary:'修正后把 C1 并行最低有效配额定为每周 6 小时，低于 4 小时只算不断线。',                  src:'第 6 轮 · 用户' },
+  { id:'e2',  type:'evidence',   title:'岗位过滤条件',          summary:'B2 可投池必须筛掉测绘、驻场、客服、硬件调试等，只保留有 SQL、接口、脚本、二开的岗位。', src:'第 19 轮 · 用户' },
+  { id:'e3',  type:'evidence',   title:'Week0负荷过高',         summary:'影子账、桥接表、48小时决策门叠加后，Week 0 负荷翻倍。',                                  src:'第 109 轮 · AI' },
+
+  { id:'ct1', type:'counter',    title:'提速非自动',             summary:'B2 失败会消耗情绪资本，不能假设人会自动切到 C1 高配。',                                  src:'第 10 轮 · 用户' },
+  { id:'ct2', type:'counter',    title:'百分比不可测',           summary:'C1 四个组件权重不同，单靠百分比判断会变成不可测量。',                                    src:'第 12 轮 · AI' },
+  { id:'ct3', type:'counter',    title:'要解码层',               summary:'必须先经过信号解码，再把行为指标解释成岗位/简历/算法信号。',                              src:'第 21 轮 · 用户' },
+  { id:'ct4', type:'counter',    title:'自裁偏差',               summary:'如果仍由用户在第 4 周自判，沉没成本会污染退出结论。',                                    src:'第 28 轮 · AI' },
+  { id:'ct5', type:'counter',    title:'铁律执行空',             summary:'状态定义铁律如果没人核验，仍会退化成用户自证正确。',                                      src:'第 119 轮 · AI' },
+  { id:'ct6', type:'counter',    title:'第三方仍主观',           summary:'即使加了第三方可判定，判断仍可能过主观，尤其在复杂状态定义上。',                          src:'第 122 轮 · 用户' },
+  { id:'ct7', type:'counter',    title:'6状态可能溢出',          summary:'状态上限如果不严格，会溢出成更多软状态或临时状态。',                                      src:'第 122 轮 · 用户' },
+  { id:'ct8', type:'counter',    title:'合并会抹平区分',         summary:'状态合并或降级规则可能把必要区分抹平，导致路线判断失真。',                                src:'第 122 轮 · 用户' },
+
+  { id:'x1',  type:'conclusion', title:'B2流程要可核验',        summary:'B2 验证最终被收束成：有限时长、可观测信号、外部锁定、可核验退出。',                      src:'第 35 轮 · 用户' },
+  { id:'x2',  type:'conclusion', title:'职业框架成型',           summary:'这套争辩最终把职业规划收束成：有时间账、可测量、外部锁定、状态有限的验证体系。',          src:'第 120 轮 · AI' },
+];
+
+const EDGES = [
+  { source:'e1',  target:'c1',  type:'supports' },
+  { source:'ct1', target:'c2',  type:'challenges' },
+  { source:'c2',  target:'c3',  type:'requires' },
+  { source:'ct2', target:'c4',  type:'challenges' },
+  { source:'e2',  target:'c5',  type:'supports' },
+  { source:'ct3', target:'c6',  type:'challenges' },
+  { source:'c7',  target:'c8',  type:'requires' },
+  { source:'ct4', target:'c8',  type:'challenges' },
+  { source:'c8',  target:'c9',  type:'requires' },
+  { source:'c9',  target:'c10', type:'requires' },
+  { source:'c10', target:'c11', type:'requires' },
+  { source:'c11', target:'x1',  type:'derives' },
+  { source:'c12', target:'x1',  type:'derives' },
+  { source:'ct5', target:'c12', type:'challenges' },
+  { source:'c13', target:'x1',  type:'derives' },
+  { source:'c14', target:'c15', type:'requires' },
+  { source:'e3',  target:'c15', type:'supports' },
+  { source:'c15', target:'c16', type:'requires' },
+  { source:'c16', target:'c17', type:'requires' },
+  { source:'c17', target:'c18', type:'requires' },
+  { source:'c18', target:'c19', type:'requires' },
+  { source:'ct6', target:'c13', type:'challenges' },
+  { source:'ct7', target:'c13', type:'challenges' },
+  { source:'ct8', target:'c13', type:'challenges' },
+  { source:'c13', target:'x2',  type:'derives' },
+  { source:'c1',  target:'x2',  type:'derives' },
+  { source:'c5',  target:'x2',  type:'derives' },
+  { source:'q1',  target:'c1',  type:'requires' },
+  { source:'q1',  target:'c7',  type:'requires' },
+  { source:'q2',  target:'c14', type:'requires' },
+  { source:'c14', target:'x2',  type:'derives' },
+  { source:'c19', target:'x2',  type:'derives' },
+];
+
+const CROSS_CLAIM_EDGES = [];
+
+const NODE_MAP = Object.fromEntries(NODES.map(n => [n.id, n]));
+const NODE_W = 190, NODE_H = 70, VGAP = 14, HGAP = 26, COL_W = NODE_W + HGAP;
+const TYPE_LABEL = { question:'问题', claim:'主张', evidence:'证据', counter:'反驳', conclusion:'结论' };
+
+let positions = {};
+let currentLayout = 'cluster';
+let nodeMode = 'detail';   // 'detail' | 'top' | 'blueprint'
+let simulation = null;
+let clusters = [];   // level 1
+let subClusters = []; // level 2 (per claim: evidence zone + counter zone)
+let canvasW = 0, canvasH = 0;
+
+const BP_W = 290;  // blueprint claim width
+
+function visibleEvs(claimId) {
+  const all = EDGES.filter(e => e.target === claimId && e.type === 'supports').map(e => e.source);
+  if (nodeMode === 'top' || nodeMode === 'blueprint') return [];
+  return all;
+}
+function visibleCts(claimId) {
+  const all = EDGES.filter(e => e.target === claimId && e.type === 'challenges').map(e => e.source);
+  if (nodeMode === 'top' || nodeMode === 'blueprint') return [];
+  return all;
+}
+function isNodeRendered(id) {
+  const n = NODE_MAP[id];
+  if (!n) return false;
+  if (nodeMode === 'detail') return true;
+  return n.type === 'question' || n.type === 'claim' || n.type === 'conclusion';
+}
+function isEdgeRendered(e) {
+  if (nodeMode === 'detail') return true;
+  return e.type === 'requires' || e.type === 'derives';
+}
+function effectiveNodeW(id) {
+  const n = NODE_MAP[id];
+  if (!n) return NODE_W;
+  if (nodeMode === 'blueprint' && n.type === 'claim') return BP_W;
+  return NODE_W;
+}
+
+// pan + zoom state
+let panX = 0, panY = 0, zoom = 1;
+let isPanning = false;
+
+// ════════════════════════════════════════════════════
+// LAYOUT: Claim cluster (with level-2 sub-zones)
+// ════════════════════════════════════════════════════
+function positionCluster(claimId, x, y, alreadyPlaced) {
+  const CHILD_GAP = 46;  // vertical gap between claim rows within cluster
+  const allNodeIds = [], allEvIds = [], allCtIds = [];
+  let globalMaxX = x, globalMinX = x, globalMaxY = y;
+  const _placed = alreadyPlaced || new Set();
+
+  // collect requires-chain of claims starting from claimId (BFS)
+  const claimChain = [];
+  const visited = new Set();
+  const queue = [claimId];
+  const claimSet = new Set(NODES.filter(n => n.type === 'claim').map(n => n.id));
+  while (queue.length) {
+    const cid = queue.shift();
+    if (visited.has(cid) || _placed.has(cid)) continue;
+    visited.add(cid);
+    claimChain.push(cid);
+    EDGES.filter(e => e.source === cid && e.type === 'requires' && claimSet.has(e.target))
+         .forEach(e => queue.push(e.target));
+  }
+
+  let curY = y;
+  let clusterClaimX = null;
+
+  claimChain.forEach((cid, chainIdx) => {
+    const evidences = visibleEvs(cid);
+    const counters  = visibleCts(cid);
+    const ROWS = 4;
+    const evCols = evidences.length === 0 ? 0 : Math.ceil(evidences.length / ROWS);
+    const ctCols = counters.length === 0 ? 0 : Math.ceil(counters.length / ROWS);
+    const rows = Math.min(Math.max(evidences.length, counters.length, 1), ROWS);
+    const claimNodeW = effectiveNodeW(cid);
+
+    evidences.forEach((id, i) => {
+      const col = Math.floor(i / ROWS), row = i % ROWS;
+      const px = x + col * COL_W, py = curY + row * (NODE_H + VGAP);
+      positions[id] = { x: px, y: py };
+      globalMinX = Math.min(globalMinX, px);
+      globalMaxX = Math.max(globalMaxX, px + NODE_W);
+      globalMaxY = Math.max(globalMaxY, py + NODE_H);
+      allEvIds.push(id);
+    });
+
+    const claimX = x + evCols * COL_W;
+    if (chainIdx === 0) clusterClaimX = claimX;
+    positions[cid] = { x: claimX, y: curY };
+    globalMinX = Math.min(globalMinX, claimX);
+    globalMaxX = Math.max(globalMaxX, claimX + claimNodeW);
+    globalMaxY = Math.max(globalMaxY, curY + NODE_H);
+    allNodeIds.push(cid);
+
+    const claimRight = claimX + claimNodeW;
+    counters.forEach((id, i) => {
+      const col = Math.floor(i / ROWS), row = i % ROWS;
+      const px = claimRight + HGAP + col * COL_W, py = curY + row * (NODE_H + VGAP);
+      positions[id] = { x: px, y: py };
+      globalMaxX = Math.max(globalMaxX, px + NODE_W);
+      globalMaxY = Math.max(globalMaxY, py + NODE_H);
+      allCtIds.push(id);
+    });
+
+    allNodeIds.push(...evidences, ...counters);
+    curY += rows * (NODE_H + VGAP) + CHILD_GAP;
+  });
+
+  return {
+    x: globalMinX, y,
+    maxX: globalMaxX, maxY: globalMaxY,
+    claimX: clusterClaimX ?? x,
+    nodeIds: allNodeIds,
+    evNodeIds: allEvIds,
+    ctNodeIds: allCtIds,
+    evZone: null,
+    ctZone: null,
+    evCount: allEvIds.length,
+    ctCount: allCtIds.length,
+  };
+}
+
+function layoutCluster() {
+  positions = {};
+  clusters = [];
+  const PAD = 70;
+  const CLUSTER_GAP = 60;
+  const ROW_GAP = 110;
+  const COLS_PER_ROW = 3;  // max clusters per row
+
+  // auto-detect top-level claims:
+  // priority 1: claims directly requires-linked from a question
+  // priority 2: claims not targeted by requires from any other claim
+  const claimIds = NODES.filter(n => n.type === 'claim').map(n => n.id);
+  const questionIds = new Set(NODES.filter(n => n.type === 'question').map(n => n.id));
+  const directFromQ = new Set(
+    EDGES.filter(e => e.type === 'requires' && questionIds.has(e.source) && claimIds.includes(e.target))
+         .map(e => e.target)
+  );
+  const childOfClaim = new Set(
+    EDGES.filter(e => e.type === 'requires' && claimIds.includes(e.source) && claimIds.includes(e.target))
+         .map(e => e.target)
+  );
+  // top = directly from question, OR not a child of any claim (standalone)
+  let topClaims = claimIds.filter(id => directFromQ.has(id) || !childOfClaim.has(id));
+  // fallback: if nothing qualifies, use all claims
+  if (topClaims.length === 0) topClaims = claimIds;
+
+  const questions   = NODES.filter(n => n.type === 'question').map(n => n.id);
+  const conclusions = NODES.filter(n => n.type === 'conclusion').map(n => n.id);
+
+  const totalCount = cid => {
+    const ev = EDGES.filter(e => e.target === cid && e.type === 'supports').length;
+    const ct = EDGES.filter(e => e.target === cid && e.type === 'challenges').length;
+    return `${ev} 支撑 / ${ct} 反驳`;
+  };
+
+  // place questions at top-center (stacked)
+  const QUESTIONS_Y = 30;
+  questions.forEach((qid, i) => {
+    positions[qid] = { x: PAD + i * (NODE_W + 20), y: QUESTIONS_Y };
+  });
+  const startY = QUESTIONS_Y + NODE_H + 60;
+
+  // lay out clusters in rows of COLS_PER_ROW
+  let curX = PAD, curY = startY, rowMaxY = startY;
+  const placedClusters = [];
+  const globalPlaced = new Set([...questions]);  // track placed node ids to avoid double-positioning
+  topClaims.forEach((cid, i) => {
+    if (i > 0 && i % COLS_PER_ROW === 0) {
+      curX = PAD;
+      curY = rowMaxY + ROW_GAP;
+      rowMaxY = curY;
+    }
+    const info = positionCluster(cid, curX, curY, globalPlaced);
+    info.nodeIds.forEach(id => globalPlaced.add(id));
+    placedClusters.push({ ...info, id: cid,
+      label: `${NODES.find(n=>n.id===cid)?.title || cid}`,
+      count: totalCount(cid) });
+    clusters.push(placedClusters[placedClusters.length - 1]);
+    rowMaxY = Math.max(rowMaxY, info.maxY);
+    curX = info.maxX + CLUSTER_GAP;
+  });
+
+  // place conclusions below all clusters
+  const conclusionY = rowMaxY + ROW_GAP;
+  const totalUsedW = placedClusters.reduce((m,c) => Math.max(m, c.maxX), 0);
+  const conclusionSpacing = Math.min(260, (totalUsedW - PAD) / Math.max(conclusions.length, 1));
+  conclusions.forEach((xid, i) => {
+    positions[xid] = { x: PAD + i * conclusionSpacing, y: conclusionY };
+  });
+
+  // track which nodes have been placed already
+  const placed = new Set([
+    ...questions, ...conclusions,
+    ...placedClusters.flatMap(c => c.nodeIds)
+  ]);
+  // place any remaining claim-chain nodes (requires chains) below
+  let orphanX = PAD, orphanY = conclusionY + NODE_H + ROW_GAP;
+  NODES.forEach(n => {
+    if (!placed.has(n.id)) {
+      positions[n.id] = { x: orphanX, y: orphanY };
+      orphanX += NODE_W + HGAP;
+      if (orphanX > totalUsedW) { orphanX = PAD; orphanY += NODE_H + VGAP; }
+    }
+  });
+
+  const maxX = Math.max(...Object.values(positions).map(p => p.x)) + NODE_W;
+  const maxY = Math.max(...Object.values(positions).map(p => p.y)) + NODE_H;
+  canvasW = maxX + PAD;
+  canvasH = maxY + PAD;
+}
+
+function recomputeClusterBounds() {
+  if (!clusters || !clusters.length) return;
+  clusters.forEach(c => {
+    if (!c.nodeIds || !c.nodeIds.length) return;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    c.nodeIds.forEach(id => {
+      const p = positions[id]; if (!p) return;
+      if (!isNodeRendered(id)) return;
+      const w = effectiveNodeW(id);
+      let h = NODE_H;
+      if (nodeMode === 'blueprint' && NODE_MAP[id]?.type === 'claim') {
+        const bpEl = document.querySelector(`.node[data-id="${id}"]`);
+        h = bpEl ? (bpEl.offsetHeight || NODE_H) : NODE_H;
+      }
+      minX = Math.min(minX, p.x);
+      minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x + w);
+      maxY = Math.max(maxY, p.y + h);
+    });
+    if (minX === Infinity) return;
+    c.x = minX; c.y = minY; c.maxX = maxX; c.maxY = maxY;
+
+    // recompute sub-zones too
+    if (c.evNodeIds && c.evNodeIds.length) {
+      let evMinX=Infinity, evMinY=Infinity, evMaxX=-Infinity, evMaxY=-Infinity;
+      c.evNodeIds.forEach(id => {
+        const p = positions[id]; if (!p) return;
+        evMinX = Math.min(evMinX, p.x); evMinY = Math.min(evMinY, p.y);
+        evMaxX = Math.max(evMaxX, p.x + NODE_W); evMaxY = Math.max(evMaxY, p.y + NODE_H);
+      });
+      if (evMinX !== Infinity) c.evZone = { x: evMinX, y: evMinY, maxX: evMaxX, maxY: evMaxY, count: c.evNodeIds.length };
+    }
+    if (c.ctNodeIds && c.ctNodeIds.length) {
+      let ctMinX=Infinity, ctMinY=Infinity, ctMaxX=-Infinity, ctMaxY=-Infinity;
+      c.ctNodeIds.forEach(id => {
+        const p = positions[id]; if (!p) return;
+        ctMinX = Math.min(ctMinX, p.x); ctMinY = Math.min(ctMinY, p.y);
+        ctMaxX = Math.max(ctMaxX, p.x + NODE_W); ctMaxY = Math.max(ctMaxY, p.y + NODE_H);
+      });
+      if (ctMinX !== Infinity) c.ctZone = { x: ctMinX, y: ctMinY, maxX: ctMaxX, maxY: ctMaxY, count: c.ctNodeIds.length };
+    }
+  });
+}
+
+function drawClusterBgs() {
+  document.querySelectorAll('.cluster-bg, .sub-cluster-bg').forEach(el => el.remove());
+  if (!clusters || !clusters.length) return;
+  const layer = document.getElementById('node-layer');
+  const PAD = 22;
+  const SUB_PAD = 8;
+
+  clusters.forEach(c => {
+    const el = document.createElement('div');
+    el.className = `cluster-bg ${c.cls || ''}`;
+    el.style.left   = (c.x - PAD) + 'px';
+    el.style.top    = (c.y - PAD) + 'px';
+    el.style.width  = (c.maxX - c.x + PAD * 2) + 'px';
+    el.style.height = (c.maxY - c.y + PAD * 2) + 'px';
+    el.innerHTML = `<div class="cluster-label">${c.label}</div><div class="cluster-meta">${c.count}</div>`;
+    layer.appendChild(el);
+
+    if (c.evZone) {
+      const sub = document.createElement('div');
+      sub.className = 'sub-cluster-bg evidence-zone';
+      sub.style.left   = (c.evZone.x - SUB_PAD) + 'px';
+      sub.style.top    = (c.evZone.y - SUB_PAD) + 'px';
+      sub.style.width  = (c.evZone.maxX - c.evZone.x + SUB_PAD * 2) + 'px';
+      sub.style.height = (c.evZone.maxY - c.evZone.y + SUB_PAD * 2) + 'px';
+      sub.innerHTML = `<div class="sub-label">支撑 ${c.evZone.count}</div>`;
+      layer.appendChild(sub);
+    }
+    if (c.ctZone) {
+      const sub = document.createElement('div');
+      sub.className = 'sub-cluster-bg counter-zone';
+      sub.style.left   = (c.ctZone.x - SUB_PAD) + 'px';
+      sub.style.top    = (c.ctZone.y - SUB_PAD) + 'px';
+      sub.style.width  = (c.ctZone.maxX - c.ctZone.x + SUB_PAD * 2) + 'px';
+      sub.style.height = (c.ctZone.maxY - c.ctZone.y + SUB_PAD * 2) + 'px';
+      sub.innerHTML = `<div class="sub-label">反驳 ${c.ctZone.count}</div>`;
+      layer.appendChild(sub);
+    }
+  });
+}
+
+// ════════════════════════════════════════════════════
+// LAYOUT: Force with claim-based clustering
+// ════════════════════════════════════════════════════
+function getClaimAnchor(nodeId, claimAnchors) {
+  // For evidence/counter, find which claim it relates to
+  const edge = EDGES.find(e =>
+    e.source === nodeId &&
+    (e.type === 'supports' || e.type === 'challenges'));
+  if (edge) return claimAnchors[edge.target];
+  // For conclusion, find which claim derives to it
+  const dEdge = EDGES.find(e => e.target === nodeId && e.type === 'derives');
+  if (dEdge) return claimAnchors[dEdge.source];
+  return null;
+}
+
+function layoutForce() {
+  if (simulation) { simulation.stop(); simulation = null; }
+  positions = {};
+
+  // Force-driven grid: each node has a precise (x,y) target.
+  // forceX/Y pulls nodes to targets; collide prevents micro-overlap.
+  // Drag a node, the cluster bg follows, then the node will spring back.
+  const ROWS = 4;
+  const COL_W = 215;      // > NODE_W (190) + 25 gap
+  const ROW_H = 95;       // > NODE_H (70) + 25 gap
+  const CLUSTER_GAP = 60;
+  const TOP_PAD = 100;
+  const claimOrder = ['c1', 'c2', 'c4', 'c5', 'c3'];
+
+  // Compute per-claim ev/ct column counts (respect mode)
+  const claimMeta = {};
+  claimOrder.forEach(cid => {
+    const evs = visibleEvs(cid);
+    const cts = visibleCts(cid);
+    claimMeta[cid] = {
+      evs, cts,
+      evCols: evs.length === 0 ? 0 : Math.ceil(evs.length / ROWS),
+      ctCols: cts.length === 0 ? 0 : Math.ceil(cts.length / ROWS),
+    };
+  });
+
+  // Place clusters horizontally; each cluster gets evCols + 1 (claim) + ctCols columns
+  const claimAnchors = {};
+  let curX = CLUSTER_GAP;
+  const claimY = TOP_PAD + (ROWS * ROW_H) / 2;
+  claimOrder.forEach(cid => {
+    const m = claimMeta[cid];
+    const evW = m.evCols * COL_W;
+    curX += evW;
+    claimAnchors[cid] = {
+      x: curX + NODE_W / 2,
+      y: claimY,
+      evCols: m.evCols,
+      ctCols: m.ctCols,
+    };
+    curX += COL_W + m.ctCols * COL_W + CLUSTER_GAP;
+  });
+
+  const totalW = curX;
+  canvasW = totalW;
+  canvasH = TOP_PAD + ROWS * ROW_H + 220;  // room for conclusion below
+
+  // Compute precise target positions for every node (grid)
+  const targets = {};
+  claimOrder.forEach(cid => {
+    const a = claimAnchors[cid];
+    const m = claimMeta[cid];
+    targets[cid] = { x: a.x, y: a.y };
+
+    // Evidence: columns to the LEFT of claim, top-down
+    m.evs.forEach((id, i) => {
+      const col = Math.floor(i / ROWS);   // 0 = closest to claim
+      const row = i % ROWS;
+      const visibleRows = Math.min(m.evs.length - col * ROWS, ROWS);
+      const rowOffset = (row - (visibleRows - 1) / 2);
+      targets[id] = {
+        x: a.x - (col + 1) * COL_W,
+        y: a.y + rowOffset * ROW_H,
+      };
+    });
+    // Counter: columns to the RIGHT of claim, top-down
+    m.cts.forEach((id, i) => {
+      const col = Math.floor(i / ROWS);
+      const row = i % ROWS;
+      const visibleRows = Math.min(m.cts.length - col * ROWS, ROWS);
+      const rowOffset = (row - (visibleRows - 1) / 2);
+      targets[id] = {
+        x: a.x + (col + 1) * COL_W,
+        y: a.y + rowOffset * ROW_H,
+      };
+    });
+  });
+
+  // q1 on top center
+  targets['q1'] = { x: totalW / 2, y: 40 };
+  // Conclusions below their source claim
+  ['x1','x2'].forEach(xid => {
+    const dEdge = EDGES.find(e => e.target === xid && e.type === 'derives');
+    if (dEdge && claimAnchors[dEdge.source]) {
+      targets[xid] = {
+        x: claimAnchors[dEdge.source].x,
+        y: canvasH - 80,
+      };
+    } else {
+      targets[xid] = { x: 200, y: canvasH - 80 };
+    }
+  });
+
+  // Cluster bounds based on targets
+  clusters = claimOrder.map((cid, i) => {
+    const a = claimAnchors[cid];
+    const m = claimMeta[cid];
+    return {
+      id: cid,
+      nodeIds: [cid, ...m.evs, ...m.cts],
+      x: a.x - (m.evCols * COL_W + NODE_W / 2),
+      y: a.y - (ROWS * ROW_H) / 2,
+      maxX: a.x + (m.ctCols * COL_W + NODE_W / 2),
+      maxY: a.y + (ROWS * ROW_H) / 2,
+      label: `${'①②③④⑤'[i]} ${NODE_MAP[cid].title}`,
+      count: `${m.evs.length} 支撑 / ${m.cts.length} 反驳`,
+      cls: cid === 'c1' ? 'primary' : (cid === 'c3' ? 'refuted' : ''),
+    };
+  });
+
+  // Initial positions = targets (so first paint is clean)
+  Object.keys(targets).forEach(id => {
+    positions[id] = { x: targets[id].x - NODE_W/2, y: targets[id].y - NODE_H/2 };
+  });
+
+  const simNodes = NODES.map(n => ({
+    ...n,
+    x: targets[n.id]?.x || canvasW/2,
+    y: targets[n.id]?.y || canvasH/2,
+  }));
+  const simLinks = EDGES.map(e => ({ source: e.source, target: e.target }));
+
+  // Weak link / charge, strong target force = elastic grid
+  let lastClusterTick = 0;
+  simulation = d3.forceSimulation(simNodes)
+    .force('link', d3.forceLink(simLinks).id(d => d.id).distance(60).strength(0.08))
+    .force('charge', d3.forceManyBody().strength(-25))
+    .force('collision', d3.forceCollide(d => {
+      const n = NODE_MAP[d.id];
+      if (!n) return NODE_W/2 + 6;
+      if (nodeMode === 'blueprint' && n.type === 'claim') {
+        const evs = EDGES.filter(e => e.target === d.id && e.type === 'supports').length;
+        const cts = EDGES.filter(e => e.target === d.id && e.type === 'challenges').length;
+        const h = 140 + (evs + cts) * 24;
+        return Math.max(BP_W, h) / 2 + 8;
+      }
+      return NODE_W/2 + 6;
+    }))
+    .force('target-x', d3.forceX(d => targets[d.id]?.x || canvasW/2).strength(0.6))
+    .force('target-y', d3.forceY(d => targets[d.id]?.y || canvasH/2).strength(0.6))
+    .alpha(1)
+    .alphaDecay(0.04)
+    .on('tick', () => {
+      simNodes.forEach(n => {
+        positions[n.id] = { x: n.x - NODE_W/2, y: n.y - NODE_H/2 };
+      });
+      applyPositions();
+      drawEdges();
+      const now = performance.now();
+      if (now - lastClusterTick > 80) {
+        recomputeClusterBounds();
+        drawClusterBgs();
+        lastClusterTick = now;
+      }
+      drawMinimap();
+    });
+}
+
+// ════════════════════════════════════════════════════
+// LAYOUT: Radial (q1 at center, claims around, ev/ct outer)
+// ════════════════════════════════════════════════════
+function layoutRadial() {
+  positions = {};
+  clusters = [];
+  const W = 2800, H = 2800;
+  const CX = W / 2, CY = H / 2;
+  const R1 = 620;
+
+  // dynamic top-level claims (same logic as layoutCluster)
+  const allClaimIds = NODES.filter(n => n.type === 'claim').map(n => n.id);
+  const qIds = new Set(NODES.filter(n => n.type === 'question').map(n => n.id));
+  const directFromQ2 = new Set(
+    EDGES.filter(e => e.type === 'requires' && qIds.has(e.source) && allClaimIds.includes(e.target))
+         .map(e => e.target)
+  );
+  const childOfClaim2 = new Set(
+    EDGES.filter(e => e.type === 'requires' && allClaimIds.includes(e.source) && allClaimIds.includes(e.target))
+         .map(e => e.target)
+  );
+  let claimOrder = allClaimIds.filter(id => directFromQ2.has(id) || !childOfClaim2.has(id));
+  if (!claimOrder.length) claimOrder = allClaimIds;
+
+  const questionIds2 = NODES.filter(n => n.type === 'question').map(n => n.id);
+  const conclusionIds = NODES.filter(n => n.type === 'conclusion').map(n => n.id);
+
+  // place questions at center
+  questionIds2.forEach((qid, i) => {
+    positions[qid] = { x: CX - NODE_W/2 + i * (NODE_W + 20), y: CY - NODE_H/2 };
+  });
+
+  const claimAngles = {};
+  claimOrder.forEach((cid, i) => {
+    const angle = -Math.PI / 2 + (i / claimOrder.length) * Math.PI * 2;
+    claimAngles[cid] = angle;
+    const cx = CX + Math.cos(angle) * R1;
+    const cy = CY + Math.sin(angle) * R1;
+    positions[cid] = { x: cx - NODE_W/2, y: cy - NODE_H/2 };
+  });
+
+  const TOTAL = claimOrder.reduce((s, cid) => {
+    return s + visibleEvs(cid).length + visibleCts(cid).length + 1;
+  }, 0);
+
+  claimOrder.forEach(cid => {
+    const a = claimAngles[cid];
+    const claimCx = positions[cid].x + NODE_W/2;
+    const claimCy = positions[cid].y + NODE_H/2;
+    const dirX = Math.cos(a), dirY = Math.sin(a);
+
+    const evs = visibleEvs(cid);
+    const cts = visibleCts(cid);
+    const n = evs.length + cts.length;
+    if (!n) return;
+
+    const sectorDeg = Math.max(40, (n / Math.max(TOTAL,1)) * 360 * 0.9);
+    const span = sectorDeg * Math.PI / 180;
+    const ITEMS_PER_RING = 4;
+    const allItems = [...evs, ...cts];
+    allItems.forEach((id, i) => {
+      const ring = Math.floor(i / ITEMS_PER_RING);
+      const inRing = i % ITEMS_PER_RING;
+      const ringCount = Math.min(allItems.length - ring * ITEMS_PER_RING, ITEMS_PER_RING);
+      const a2 = -span/2 + (ringCount === 1 ? 0 : (inRing / (ringCount - 1)) * span);
+      const cosA = Math.cos(a2), sinA = Math.sin(a2);
+      const r = R1 + 280 + ring * 230;
+      const px = claimCx + (dirX * cosA - dirY * sinA) * r;
+      const py = claimCy + (dirY * cosA + dirX * sinA) * r;
+      positions[id] = { x: px - NODE_W/2, y: py - NODE_H/2 };
+    });
+  });
+
+  // Conclusions outward along their first source claim's angle
+  conclusionIds.forEach((xid, xi) => {
+    const dEdge = EDGES.find(e => e.target === xid && e.type === 'derives');
+    if (dEdge && claimAngles[dEdge.source] !== undefined) {
+      const a = claimAngles[dEdge.source];
+      positions[xid] = { x: CX + Math.cos(a)*1280 - NODE_W/2, y: CY + Math.sin(a)*1280 - NODE_H/2 };
+    } else {
+      positions[xid] = { x: CX + xi * 300 - NODE_W/2, y: CY + R1 + 600 };
+    }
+  });
+
+  // orphan nodes
+  NODES.forEach(n => {
+    if (!positions[n.id]) positions[n.id] = { x: 50, y: 50 };
+  });
+
+  canvasW = W; canvasH = H;
+
+  clusters = claimOrder.map((cid, i) => {
+    const related = [cid, ...visibleEvs(cid), ...visibleCts(cid)];
+    let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+    related.forEach(id => {
+      const p = positions[id]; if (!p) return;
+      minX = Math.min(minX, p.x); minY = Math.min(minY, p.y);
+      maxX = Math.max(maxX, p.x + effectiveNodeW(id)); maxY = Math.max(maxY, p.y + NODE_H);
+    });
+    if (minX === Infinity) return null;
+    return { id: cid, nodeIds: related, x: minX, y: minY, maxX, maxY,
+      label: `${'①②③④⑤⑥⑦⑧⑨'[i] || (i+1)} ${NODE_MAP[cid]?.title || cid}`,
+      count: '', cls: i === 0 ? 'primary' : '' };
+  }).filter(Boolean);
+}
+
+// ════════════════════════════════════════════════════
+// LAYOUT: Tree per claim (Kialo style, 5 trees in a row)
+// ════════════════════════════════════════════════════
+function layoutTree() {
+  positions = {};
+  clusters = [];
+  const PAD = 60;
+  const TREE_GAP = 60;
+  const ROW_GAP = 90;
+  const TREE_W = NODE_W * 2 + 30;
+
+  // dynamic top-level claims
+  const allClaimIds = NODES.filter(n => n.type === 'claim').map(n => n.id);
+  const qIdsT = new Set(NODES.filter(n => n.type === 'question').map(n => n.id));
+  const directFromQT = new Set(
+    EDGES.filter(e => e.type === 'requires' && qIdsT.has(e.source) && allClaimIds.includes(e.target))
+         .map(e => e.target)
+  );
+  const childOfClaimT = new Set(
+    EDGES.filter(e => e.type === 'requires' && allClaimIds.includes(e.source) && allClaimIds.includes(e.target))
+         .map(e => e.target)
+  );
+  let claimOrder = allClaimIds.filter(id => directFromQT.has(id) || !childOfClaimT.has(id));
+  if (!claimOrder.length) claimOrder = allClaimIds;
+
+  const questionIds3 = NODES.filter(n => n.type === 'question').map(n => n.id);
+  const conclusionIds3 = NODES.filter(n => n.type === 'conclusion').map(n => n.id);
+  const numerals = '①②③④⑤⑥⑦⑧⑨';
+
+  let curX = PAD;
+  let treeBoxes = [];
+
+  claimOrder.forEach((cid, i) => {
+    const evidences = visibleEvs(cid);
+    const counters  = visibleCts(cid);
+    const claimW = effectiveNodeW(cid);
+    const localTreeW = nodeMode === 'blueprint' ? claimW + 20 : TREE_W;
+
+    const treeStartX = curX;
+    const claimY = 180;
+    positions[cid] = { x: treeStartX + (localTreeW - claimW) / 2, y: claimY };
+
+    const evCol = treeStartX;
+    evidences.forEach((id, j) => {
+      positions[id] = { x: evCol, y: claimY + NODE_H + ROW_GAP + j * (NODE_H + VGAP) };
+    });
+    const ctCol = treeStartX + NODE_W + 30;
+    counters.forEach((id, j) => {
+      positions[id] = { x: ctCol, y: claimY + NODE_H + ROW_GAP + j * (NODE_H + VGAP) };
+    });
+
+    const treeMaxY = claimY + NODE_H + ROW_GAP + Math.max(evidences.length, counters.length, 1) * (NODE_H + VGAP);
+    treeBoxes.push({
+      id: cid, x: treeStartX, y: claimY,
+      maxX: treeStartX + localTreeW, maxY: treeMaxY,
+      nodeIds: [cid, ...evidences, ...counters],
+      label: `${numerals[i] || (i+1)} ${NODE_MAP[cid]?.title || cid}`,
+      count: `${evidences.length} 支撑 / ${counters.length} 反驳`,
+      cls: i === 0 ? 'primary' : '',
+    });
+
+    curX += localTreeW + TREE_GAP;
+  });
+
+  // questions at top center
+  const totalW = curX - TREE_GAP;
+  questionIds3.forEach((qid, i) => {
+    positions[qid] = { x: PAD + i * (NODE_W + 20), y: 30 };
+  });
+
+  // conclusions below their source cluster
+  conclusionIds3.forEach((xid, i) => {
+    const sourceEdge = EDGES.find(e => e.target === xid && e.type === 'derives');
+    const srcCid = sourceEdge?.source;
+    const cluster = treeBoxes.find(t => t.id === srcCid);
+    if (cluster) {
+      positions[xid] = { x: cluster.x + (TREE_W - NODE_W) / 2, y: cluster.maxY + 30 };
+      cluster.maxY = positions[xid].y + NODE_H;
+    } else {
+      positions[xid] = { x: PAD + i * 260, y: Math.max(...treeBoxes.map(t => t.maxY)) + 50 };
+    }
+  });
+
+  // orphans
+  NODES.forEach(n => {
+    if (!positions[n.id]) positions[n.id] = { x: PAD, y: 50 };
+  });
+
+  clusters = treeBoxes;
+  canvasW = totalW + PAD;
+  canvasH = Math.max(...treeBoxes.map(t => t.maxY), 400) + PAD;
+}
+
+// ════════════════════════════════════════════════════
+// RENDER
+// ════════════════════════════════════════════════════
+function renderNodes() {
+  const layer = document.getElementById('node-layer');
+  layer.innerHTML = '';
+  NODES.forEach(n => {
+    if (!isNodeRendered(n.id)) return;
+    const p = positions[n.id] || { x: 0, y: 0 };
+    const el = document.createElement('div');
+    el.className = `node t-${n.type}`;
+    el.dataset.id = n.id;
+    el.style.left = p.x + 'px';
+    el.style.top  = p.y + 'px';
+    if (n.status === 'refuted') el.classList.add('dimmed');
+
+    if (nodeMode === 'blueprint' && n.type === 'claim') {
+      el.classList.add('blueprint');
+      el.innerHTML = renderBlueprintClaim(n);
+    } else {
+      el.innerHTML = `
+        <div class="node-tag">${TYPE_LABEL[n.type]}</div>
+        <div class="node-title">${n.title}</div>
+        <div class="node-source">${n.src}</div>
+      `;
+    }
+    setupDrag(el);
+    layer.appendChild(el);
+  });
+}
+
+function renderBlueprintClaim(c) {
+  const evs = EDGES.filter(e => e.target === c.id && e.type === 'supports').map(e => NODE_MAP[e.source]);
+  const cts = EDGES.filter(e => e.target === c.id && e.type === 'challenges').map(e => NODE_MAP[e.source]);
+  const dEdge = EDGES.find(e => e.source === c.id && e.type === 'derives');
+  const outConcl = dEdge ? NODE_MAP[dEdge.target] : null;
+  const evRows = evs.map(ev => `
+    <div class="bp-pin" data-id="${ev.id}" title="${ev.title}">
+      <span class="pin-dot"></span>
+      <div style="flex:1;overflow:hidden">
+        <div class="pin-text">${ev.title}</div>
+        <div class="pin-src">${ev.src}</div>
+      </div>
+    </div>`).join('');
+  const ctRows = cts.map(ct => `
+    <div class="bp-pin" data-id="${ct.id}" title="${ct.title}">
+      <span class="pin-dot"></span>
+      <div style="flex:1;overflow:hidden">
+        <div class="pin-text">${ct.title}</div>
+        <div class="pin-src">${ct.src}</div>
+      </div>
+    </div>`).join('');
+  return `
+    <div class="bp-header">
+      <div class="node-tag">主张</div>
+      <div class="bp-title">${c.title}</div>
+      <div class="bp-meta">${c.src}</div>
+    </div>
+    ${evs.length ? `
+      <div class="bp-section ev">
+        <div class="bp-section-label"><span>● 支撑</span><span class="bp-section-count">${evs.length} 条</span></div>
+        ${evRows}
+      </div>` : ''}
+    ${cts.length ? `
+      <div class="bp-section ct">
+        <div class="bp-section-label"><span>✗ 反驳</span><span class="bp-section-count">${cts.length} 条</span></div>
+        ${ctRows}
+      </div>` : ''}
+    ${outConcl ? `
+      <div class="bp-footer">
+        <span style="color:var(--text-3)">推出</span>
+        <span class="out-pin">${outConcl.title}</span>
+      </div>` : ''}
+  `;
+}
+
+function applyPositions() {
+  document.querySelectorAll('.node').forEach(el => {
+    const p = positions[el.dataset.id];
+    if (p) { el.style.left = p.x + 'px'; el.style.top = p.y + 'px'; }
+  });
+}
+
+function nodeAnchor(id, side) {
+  const p = positions[id];
+  if (!p) return { x: 0, y: 0 };
+  const n = NODE_MAP[id];
+  const isBP = nodeMode === 'blueprint' && n?.type === 'claim';
+  const w = isBP ? BP_W : NODE_W;
+  // measure actual rendered height for blueprint cards
+  let h = NODE_H;
+  if (isBP) {
+    const el = document.querySelector(`.node[data-id="${id}"]`);
+    if (el) h = el.offsetHeight || NODE_H;
+  }
+  const cx = p.x + w / 2, cy = p.y + h / 2;
+  if (side === 'right')  return { x: p.x + w, y: cy };
+  if (side === 'left')   return { x: p.x,     y: cy };
+  if (side === 'top')    return { x: cx,       y: p.y };
+  if (side === 'bottom') return { x: cx,       y: p.y + h };
+  return { x: cx, y: cy };
+}
+
+function chooseAnchors(srcId, tgtId) {
+  const s = positions[srcId], t = positions[tgtId];
+  if (!s || !t) return ['right', 'left'];
+  const sCx = s.x + NODE_W/2, sCy = s.y + NODE_H/2;
+  const tCx = t.x + NODE_W/2, tCy = t.y + NODE_H/2;
+  const dx = tCx - sCx, dy = tCy - sCy;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    return dx > 0 ? ['right', 'left'] : ['left', 'right'];
+  } else {
+    return dy > 0 ? ['bottom', 'top'] : ['top', 'bottom'];
+  }
+}
+
+function drawEdges() {
+  const svg = document.getElementById('svg-layer');
+  svg.querySelectorAll('path.edge-path').forEach(el => el.remove());
+
+  // Set SVG size to canvas size
+  svg.setAttribute('width', canvasW);
+  svg.setAttribute('height', canvasH);
+
+  const allEdges = (currentLayout === 'cluster'
+    ? [...EDGES, ...CROSS_CLAIM_EDGES]
+    : EDGES
+  ).filter(e => isEdgeRendered(e) && isNodeRendered(e.source) && isNodeRendered(e.target));
+
+  const tgtGroups = {};
+  allEdges.forEach(e => {
+    const [srcA, tgtA] = chooseAnchors(e.source, e.target);
+    e._srcA = srcA; e._tgtA = tgtA;
+    const key = e.target + ':' + tgtA;
+    (tgtGroups[key] = tgtGroups[key] || []).push(e);
+  });
+  const srcGroups = {};
+  allEdges.forEach(e => {
+    const key = e.source + ':' + e._srcA;
+    (srcGroups[key] = srcGroups[key] || []).push(e);
+  });
+
+  allEdges.forEach(e => {
+    const src = nodeAnchor(e.source, e._srcA);
+    const tgt = nodeAnchor(e.target, e._tgtA);
+
+    const tg = tgtGroups[e.target + ':' + e._tgtA];
+    if (tg && tg.length > 1) {
+      const idx = tg.indexOf(e);
+      if (e._tgtA === 'left' || e._tgtA === 'right') {
+        const spread = Math.min(14, (NODE_H - 18) / tg.length);
+        tgt.y += (idx - (tg.length - 1) / 2) * spread;
+      } else {
+        const spread = Math.min(22, (NODE_W - 30) / tg.length);
+        tgt.x += (idx - (tg.length - 1) / 2) * spread;
+      }
+    }
+    const sg = srcGroups[e.source + ':' + e._srcA];
+    if (sg && sg.length > 1) {
+      const idx = sg.indexOf(e);
+      if (e._srcA === 'left' || e._srcA === 'right') {
+        const spread = Math.min(14, (NODE_H - 18) / sg.length);
+        src.y += (idx - (sg.length - 1) / 2) * spread;
+      } else {
+        const spread = Math.min(22, (NODE_W - 30) / sg.length);
+        src.x += (idx - (sg.length - 1) / 2) * spread;
+      }
+    }
+
+    const dx = tgt.x - src.x, dy = tgt.y - src.y;
+    let pathD;
+    if (e._srcA === 'right' || e._srcA === 'left') {
+      const c1x = src.x + dx * 0.55;
+      const c2x = tgt.x - dx * 0.55;
+      pathD = `M ${src.x} ${src.y} C ${c1x} ${src.y}, ${c2x} ${tgt.y}, ${tgt.x} ${tgt.y}`;
+    } else {
+      const c1y = src.y + dy * 0.55;
+      const c2y = tgt.y - dy * 0.55;
+      pathD = `M ${src.x} ${src.y} C ${src.x} ${c1y}, ${tgt.x} ${c2y}, ${tgt.x} ${tgt.y}`;
+    }
+
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', pathD);
+    path.setAttribute('class', `edge-path edge-${e.type}`);
+    path.setAttribute('marker-end', `url(#arr-${e.type})`);
+    svg.appendChild(path);
+  });
+}
+
+// ════════════════════════════════════════════════════
+// PAN + ZOOM (whole canvas)
+// ════════════════════════════════════════════════════
+function applyTransform() {
+  document.getElementById('canvas-inner').style.transform =
+    `translate(${panX}px, ${panY}px) scale(${zoom})`;
+  document.getElementById('z-pct').textContent = Math.round(zoom * 100) + '%';
+  drawMinimap();
+}
+
+function fitView() {
+  const main = document.getElementById('stage');
+  const W = main.clientWidth, H = main.clientHeight;
+  const zoomX = (W - 40) / canvasW;
+  const zoomY = (H - 40) / canvasH;
+  zoom = Math.min(zoomX, zoomY, 1);
+  panX = (W - canvasW * zoom) / 2;
+  panY = (H - canvasH * zoom) / 2;
+  applyTransform();
+}
+
+function setupPanZoom() {
+  const main = document.getElementById('stage');
+  let startX, startY, origPanX, origPanY;
+
+  main.addEventListener('mousedown', (e) => {
+    if (e.target.closest('.node') || e.target.closest('.zoom-bar') ||
+        e.target.closest('#minimap') || e.target.closest('header') ||
+        e.target.closest('footer') || e.target.closest('.modal-backdrop')) return;
+    isPanning = true;
+    main.classList.add('panning');
+    startX = e.clientX; startY = e.clientY;
+    origPanX = panX; origPanY = panY;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!isPanning) return;
+    panX = origPanX + (e.clientX - startX);
+    panY = origPanY + (e.clientY - startY);
+    applyTransform();
+  });
+  window.addEventListener('mouseup', () => {
+    isPanning = false;
+    main.classList.remove('panning');
+  });
+
+  main.addEventListener('wheel', (e) => {
+    if (e.target.closest('.modal-backdrop')) return;
+    e.preventDefault();
+    const rect = main.getBoundingClientRect();
+    const mx = e.clientX - rect.left;
+    const my = e.clientY - rect.top;
+    const oldZoom = zoom;
+    const delta = e.deltaY > 0 ? 0.9 : 1.1;
+    zoom = Math.max(0.15, Math.min(2.5, zoom * delta));
+    const ratio = zoom / oldZoom;
+    panX = mx - ratio * (mx - panX);
+    panY = my - ratio * (my - panY);
+    applyTransform();
+  }, { passive: false });
+
+  document.getElementById('z-in').addEventListener('click', () => {
+    const W = main.clientWidth, H = main.clientHeight;
+    const oldZoom = zoom;
+    zoom = Math.min(2.5, zoom * 1.2);
+    const ratio = zoom / oldZoom;
+    panX = W/2 - ratio * (W/2 - panX);
+    panY = H/2 - ratio * (H/2 - panY);
+    applyTransform();
+  });
+  document.getElementById('z-out').addEventListener('click', () => {
+    const W = main.clientWidth, H = main.clientHeight;
+    const oldZoom = zoom;
+    zoom = Math.max(0.15, zoom * 0.85);
+    const ratio = zoom / oldZoom;
+    panX = W/2 - ratio * (W/2 - panX);
+    panY = H/2 - ratio * (H/2 - panY);
+    applyTransform();
+  });
+  document.getElementById('btn-fit').addEventListener('click', fitView);
+}
+
+// ════════════════════════════════════════════════════
+// DRAG (node) — adapted for zoom
+// ════════════════════════════════════════════════════
+function setupDrag(el) {
+  let startX, startY, origX, origY;
+  el.addEventListener('mousedown', (e) => {
+    e.stopPropagation();
+    if (simulation) simulation.alphaTarget(0).stop();
+    startX = e.clientX; startY = e.clientY;
+    origX = parseInt(el.style.left, 10);
+    origY = parseInt(el.style.top, 10);
+    el.classList.add('dragging');
+    e.preventDefault();
+
+    const onMove = (ev) => {
+      const dx = (ev.clientX - startX) / zoom;
+      const dy = (ev.clientY - startY) / zoom;
+      const nx = origX + dx;
+      const ny = origY + dy;
+      el.style.left = nx + 'px';
+      el.style.top  = ny + 'px';
+      positions[el.dataset.id] = { x: nx, y: ny };
+      recomputeClusterBounds();
+      drawClusterBgs();
+      drawEdges();
+      drawMinimap();
+    };
+    const onUp = () => {
+      el.classList.remove('dragging');
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
+}
+
+// ════════════════════════════════════════════════════
+// MINIMAP
+// ════════════════════════════════════════════════════
+function drawMinimap() {
+  const svg = document.getElementById('minimap-svg');
+  svg.innerHTML = '';
+  if (!canvasW || !canvasH) return;
+
+  const MW = 190, MH = 130;
+  const scale = Math.min((MW - 8) / canvasW, (MH - 8) / canvasH);
+  const offsetX = (MW - canvasW * scale) / 2;
+  const offsetY = (MH - canvasH * scale) / 2;
+
+  // Cluster boxes
+  clusters.forEach(c => {
+    const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.setAttribute('x', offsetX + c.x * scale);
+    rect.setAttribute('y', offsetY + c.y * scale);
+    rect.setAttribute('width', (c.maxX - c.x) * scale);
+    rect.setAttribute('height', (c.maxY - c.y) * scale);
+    rect.setAttribute('class', `mini-cluster ${c.cls || ''}`);
+    rect.setAttribute('rx', 2);
+    svg.appendChild(rect);
+
+    // Tiny label
+    if ((c.maxX - c.x) * scale > 40) {
+      const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      t.setAttribute('x', offsetX + c.x * scale + 4);
+      t.setAttribute('y', offsetY + c.y * scale + 12);
+      t.setAttribute('class', `mini-cluster-label ${c.cls || ''}`);
+      const labelText = c.label.length > 12 ? c.label.slice(0, 12) + '…' : c.label;
+      t.textContent = labelText;
+      svg.appendChild(t);
+    }
+  });
+
+  // Nodes
+  const fillMap = {
+    question: '#5e34a0', claim: '#1e8268', evidence: '#2563a3',
+    counter: '#bb503a', conclusion: '#1a6256',
+  };
+  NODES.forEach(n => {
+    const p = positions[n.id];
+    if (!p) return;
+    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    dot.setAttribute('x', offsetX + p.x * scale);
+    dot.setAttribute('y', offsetY + p.y * scale);
+    dot.setAttribute('width', Math.max(2, NODE_W * scale));
+    dot.setAttribute('height', Math.max(1.5, NODE_H * scale));
+    dot.setAttribute('class', 'mini-node-dot');
+    dot.setAttribute('fill', fillMap[n.type]);
+    dot.setAttribute('opacity', '0.7');
+    dot.setAttribute('rx', '0.5');
+    svg.appendChild(dot);
+  });
+
+  // Viewport
+  const main = document.getElementById('stage');
+  const vw = main.clientWidth / zoom;
+  const vh = main.clientHeight / zoom;
+  const vx = -panX / zoom;
+  const vy = -panY / zoom;
+  const vp = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  vp.setAttribute('x', offsetX + vx * scale);
+  vp.setAttribute('y', offsetY + vy * scale);
+  vp.setAttribute('width', vw * scale);
+  vp.setAttribute('height', vh * scale);
+  vp.setAttribute('class', 'mini-viewport');
+  vp.setAttribute('rx', 1);
+  svg.appendChild(vp);
+}
+
+document.getElementById('minimap').addEventListener('click', (e) => {
+  const svg = document.getElementById('minimap-svg');
+  const rect = svg.getBoundingClientRect();
+  const mx = e.clientX - rect.left;
+  const my = e.clientY - rect.top;
+  if (!canvasW || !canvasH) return;
+  const MW = 190, MH = 130;
+  const scale = Math.min((MW - 8) / canvasW, (MH - 8) / canvasH);
+  const offsetX = (MW - canvasW * scale) / 2;
+  const offsetY = (MH - canvasH * scale) / 2;
+  const cx = (mx - offsetX) / scale;
+  const cy = (my - offsetY) / scale;
+  const main = document.getElementById('stage');
+  panX = main.clientWidth / 2 - cx * zoom;
+  panY = main.clientHeight / 2 - cy * zoom;
+  applyTransform();
+});
+
+// ════════════════════════════════════════════════════
+// VIEW SWITCH
+// ════════════════════════════════════════════════════
+function setLayout(layout) {
+  currentLayout = layout;
+  document.querySelectorAll('.tab:not(.mode-tab)').forEach(t =>
+    t.classList.toggle('active', t.dataset.layout === layout));
+  document.querySelectorAll('.cluster-bg, .sub-cluster-bg').forEach(el => el.remove());
+  if (simulation) { simulation.stop(); simulation = null; }
+  positions = {};
+  clusters = [];
+
+  const caption = document.getElementById('caption');
+  if (layout === 'cluster') {
+    layoutCluster();
+    caption.innerHTML = '<strong>① Cluster 横分区</strong> · 一级 = 主张集群，二级 = 支撑/反驳子区';
+  } else if (layout === 'force') {
+    layoutForce();
+    caption.innerHTML = '<strong>② Force 物理分区</strong> · forceX/Y 按 claim 锚点聚集，可拖拽固定';
+  } else if (layout === 'radial') {
+    layoutRadial();
+    caption.innerHTML = '<strong>③ Radial 辐射</strong> · 问题在中心，5 主张沿圆周，ev/ct 外圈';
+  } else if (layout === 'tree') {
+    layoutTree();
+    caption.innerHTML = '<strong>④ Tree 子树并排</strong> · 5 主张各自一棵向下树（Kialo 风格）';
+  }
+
+  renderNodes();
+  setTimeout(() => {
+    drawClusterBgs();
+    drawEdges();
+    fitView();
+    drawMinimap();
+  }, 50);
+}
+
+document.querySelectorAll('.tab:not(.mode-tab)').forEach(t => {
+  t.addEventListener('click', () => setLayout(t.dataset.layout));
+});
+document.querySelectorAll('.mode-tab').forEach(t => {
+  t.addEventListener('click', () => {
+    nodeMode = t.dataset.mode;
+    document.querySelectorAll('.mode-tab').forEach(x =>
+      x.classList.toggle('active', x.dataset.mode === nodeMode));
+    setLayout(currentLayout);
+  });
+});
+
+let resizeTimer;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => setLayout(currentLayout), 200);
+});
+
+// ════════════════════════════════════════════════════
+// PROMPT MODAL
+// ════════════════════════════════════════════════════
+document.getElementById('prompt-textarea').value = EXTRACT_PROMPT;
+
+document.getElementById('btn-prompt').addEventListener('click', () => {
+  document.getElementById('prompt-modal').classList.add('open');
+});
+document.getElementById('modal-close').addEventListener('click', () => {
+  document.getElementById('prompt-modal').classList.remove('open');
+});
+document.getElementById('prompt-modal').addEventListener('click', (e) => {
+  if (e.target.id === 'prompt-modal') {
+    document.getElementById('prompt-modal').classList.remove('open');
+  }
+});
+document.getElementById('btn-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(EXTRACT_PROMPT);
+    const msg = document.getElementById('copy-msg');
+    msg.classList.add('show');
+    setTimeout(() => msg.classList.remove('show'), 2000);
+  } catch (e) {
+    document.getElementById('prompt-textarea').select();
+    document.execCommand('copy');
+  }
+});
+
+// ════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════
+setupPanZoom();
+setLayout('cluster');
+</script>
+</body>
+</html>
