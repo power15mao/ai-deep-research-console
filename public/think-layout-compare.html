@@ -984,9 +984,9 @@ function recomputeClusterBounds() {
       if (!isNodeRendered(id)) return;
       const w = effectiveNodeW(id);
       let h = NODE_H;
-      if (nodeMode === 'blueprint' && NODE_MAP[id]?.type === 'claim') {
-        const bpEl = document.querySelector(`.node[data-id="${id}"]`);
-        h = bpEl ? (bpEl.offsetHeight || NODE_H) : NODE_H;
+      if (NODE_MAP[id]?.type === 'claim') {
+        const el = document.querySelector(`.node[data-id="${id}"]`);
+        h = el ? (el.offsetHeight || NODE_H) : NODE_H;
       }
       minX = Math.min(minX, p.x);
       minY = Math.min(minY, p.y);
@@ -1941,12 +1941,14 @@ function setLayout(layout) {
   }
 
   renderNodes();
-  setTimeout(() => {
+  // wait two frames so browser has measured all card heights before drawing cluster bounds
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    recomputeClusterBounds();
     drawClusterBgs();
     drawEdges();
     fitView();
     drawMinimap();
-  }, 50);
+  }));
 }
 
 document.querySelectorAll('.tab:not(.mode-tab)').forEach(t => {
